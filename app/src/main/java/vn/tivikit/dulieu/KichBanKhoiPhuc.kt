@@ -11,8 +11,7 @@ package vn.tivikit.dulieu
 object KichBanKhoiPhuc {
     private val HOME_SACH = listOf("com.gathin.tvhome", "com.ts.launcher")
     private const val PKG_KHOA = "vn.tivikit.khoa"
-    private val TEN_GOI = Regex("^[A-Za-z0-9_.]+$")
-    private val THANH_PHAN = Regex("^[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+$")
+    // Bộ lọc dùng chung ở BoLocAnToan (G4 nhịp 1A): cùng regex cũ cho gói/Home, trợ năng xét từng thành phần.
 
     fun tao(sl: BanSaoLuu, vi: Boolean): String {
         fun t(v: String, e: String) = if (vi) v else e
@@ -26,10 +25,10 @@ object KichBanKhoiPhuc {
         chu(t("Tivi phải bật Gỡ lỗi USB. Sai IP thì sửa dòng adb connect bên dưới.", "USB debugging must be on. If the IP changed, edit the adb connect line below."))
         val dich = if (':' in sl.ip) sl.ip else "${sl.ip}:5555"
         dong += "adb connect $dich"
-        val goi = sl.daTatBoiApp.filter { TEN_GOI.matches(it) }
+        val goi = sl.daTatBoiApp.filter { BoLocAnToan.tenGoiHopLe(it) }
         if (goi.isNotEmpty()) chu(t("Bật lại ${goi.size} gói MTVkit đã tắt", "Re-enable the ${goi.size} packages MTVkit disabled"))
         goi.forEach { dong += "adb shell pm enable --user 0 $it" }
-        if ((sl.launcherDaCai || sl.homeDaDoi) && THANH_PHAN.matches(sl.homeTruoc) && !sl.homeTruoc.startsWith("android/") &&
+        if ((sl.launcherDaCai || sl.homeDaDoi) && BoLocAnToan.thanhPhanHopLe(sl.homeTruoc) && !sl.homeTruoc.startsWith("android/") &&
             HOME_SACH.none { sl.homeTruoc.startsWith("$it/") }) {
             chu(t("Trả Home gốc", "Restore the stock Home"))
             dong += "adb shell cmd package set-home-activity --user 0 ${sl.homeTruoc}"
@@ -37,16 +36,17 @@ object KichBanKhoiPhuc {
         if (sl.launcherDaCai) {
             chu(t("Trả dịch vụ trợ năng như trước", "Put the accessibility services back as before"))
             val tc = sl.truyCapTruoc
-            dong += if (tc.isBlank() || tc == "null" || !Regex("^[A-Za-z0-9_.:/$]+$").matches(tc)) "adb shell settings delete secure enabled_accessibility_services"
+            // Xét từng thành phần ngăn ':'; hỏng bất kỳ thành phần nào thì xoá như cũ (không ghi chuỗi hỏng một phần).
+            dong += if (BoLocAnToan.locTruyCap(tc).trangThai != BoLocAnToan.TrangThaiTruyCap.HOP_LE) "adb shell settings delete secure enabled_accessibility_services"
             else "adb shell settings put secure enabled_accessibility_services $tc"
             chu(t("Muốn gỡ luôn Home sạch thì bỏ \": \" ở đầu dòng dưới", "To also uninstall the clean Home, remove the \": \" at the start of the next line"))
             HOME_SACH.forEach { lenhTat("adb uninstall $it") }
         }
         if (sl.dnsDaDoi) {
             chu(t("Trả DNS như cũ", "Restore DNS"))
-            val mode = sl.dnsModeTruoc.takeIf { it.isNotBlank() && it != "null" && TEN_GOI.matches(it) } ?: "opportunistic"
+            val mode = sl.dnsModeTruoc.takeIf { it.isNotBlank() && it != "null" && BoLocAnToan.tenGoiHopLe(it) } ?: "opportunistic"
             dong += "adb shell settings put global private_dns_mode $mode"
-            // Tên máy chủ có "-" (VD Ten-abc123.dns.nextdns.io): TEN_GOI không nhận, xét bằng DnsRieng.hostHopLe.
+            // Tên máy chủ có "-" (VD Ten-abc123.dns.nextdns.io): bộ lọc tên gói không nhận, xét bằng DnsRieng.hostHopLe.
             dong += if (sl.dnsHostTruoc.isBlank() || sl.dnsHostTruoc == "null" || !DnsRieng.hostHopLe(sl.dnsHostTruoc)) "adb shell settings delete global private_dns_specifier"
             else "adb shell settings put global private_dns_specifier ${sl.dnsHostTruoc}"
         }

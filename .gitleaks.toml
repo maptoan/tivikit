@@ -1,0 +1,17 @@
+# Allowlist hẹp cho dương tính giả đã phân loại (Pha 8, G12 nhịp S): dữ liệu mẫu tivi công khai từ
+# CleanYourTV trong du-lieu.json có cụm mô tả "global remote keys, picture/sound adaptation" ở
+# trường header mẫu XGIMI; rule generic-api-key đọc "keys, picture/sound" thành khoá. Bot cập nhật
+# mẫu hằng tuần ghi lại file nên fingerprint đổi theo commit — khoá đồng thời rule + đúng một file
+# + đúng cụm đó (condition AND; regex so với phần secret bị bắt, tức "picture/sound"),
+# không nới sang file/rule/cụm nào khác.
+title = "MTVkit gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Cụm mô tả mẫu XGIMI trong du-lieu.json (dương tính giả generic-api-key)"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^app/src/main/assets/du-lieu\.json$''']
+regexes = ['''^picture/sound$''']

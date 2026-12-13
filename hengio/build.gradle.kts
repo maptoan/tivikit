@@ -6,7 +6,7 @@ plugins {
 }
 
 // App "Hẹn giờ" cài lên tivi (25/10/2026): bật / tắt tivi và mở app theo lịch đặt trong iCM_CleanTV. iCM_CleanTV đóng
-// sẵn APK này trong assets (build-nguon.ps1 / scripts/dung-hen-gio.sh) và cài khi người dùng lưu lịch. Ký cùng khoá
+// sẵn APK này trong assets (scripts/dung-hen-gio.sh) và cài khi người dùng lưu lịch. Ký cùng khoá
 // với iCM_CleanTV.
 val kyFile = rootProject.file("ky.properties")
 val ky = Properties().apply { if (kyFile.exists()) kyFile.inputStream().use { load(it) } }

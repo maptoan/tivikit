@@ -6,7 +6,7 @@ plugins {
 }
 
 // App "Kênh nhanh" cài lên tivi (25/10/2026): mở thẳng một kênh trực tiếp của TV360 (từ 26/10/2026 cả VTVgo, 31/10/2026 cả
-// FPT Play) khi bấm ô trên Home sạch hoặc nút remote đã gán. iCM_CleanTV đóng sẵn APK này trong assets (build-nguon.ps1 / scripts/dung-kenh.sh)
+// FPT Play) khi bấm ô trên Home sạch hoặc nút remote đã gán. iCM_CleanTV đóng sẵn APK này trong assets (scripts/dung-kenh.sh)
 // và cài khi người dùng lưu kênh. Ký cùng khoá với iCM_CleanTV.
 val kyFile = rootProject.file("ky.properties")
 val ky = Properties().apply { if (kyFile.exists()) kyFile.inputStream().use { load(it) } }

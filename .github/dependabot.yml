@@ -1,0 +1,27 @@
+# Dependabot chỉ mở PR cập nhật dependency; không tự merge. PR nâng version vẫn qua rà soát riêng.
+# Nhóm minor/patch để giảm PR ồn; major đi PR riêng từng cái. Trần PR mở đồng thời giữ hàng đợi gọn.
+# (Bật security updates / secret scanning là cài đặt GitHub riêng, không nằm trong file này.)
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      minor-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      minor-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"

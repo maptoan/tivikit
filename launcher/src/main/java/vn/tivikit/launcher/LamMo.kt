@@ -7,7 +7,7 @@ package vn.tivikit.launcher
  */
 fun lamMo(px: IntArray, w: Int, h: Int, r: Int, luot: Int = 3) {
     if (r <= 0 || w <= 0 || h <= 0) return
-    require(px.size.toLong() >= w.toLong() * h.toLong())
+    require(px.size >= w * h)
     val tam = IntArray(px.size)
     repeat(luot) {
         hop(px, tam, w, h, r, ngang = true)

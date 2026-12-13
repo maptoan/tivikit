@@ -11,7 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 /**
  * Mã bố mẹ cho phần quản lý trên tivi (28/10/2026): duyệt / chặn điện thoại, huỷ mọi liên kết, tạm ngừng nhận, đổi tên.
  * Khoá trẻ em (vn.tivikit.khoa) đang chạy thì nhờ màn XacNhan của nó hỏi mã (nó tự cho qua khi khoá đang tắt hay chưa có
- * mã); không có Khoá trẻ em thì không hỏi. Xem mã TV thì ai cũng xem được.
+ * mã); không có Khoá trẻ em thì không hỏi. Hiện mã TV cũng qua đường này: Khoá trẻ em đang chạy thì mã bị che
+ * tới khi phụ huynh xác nhận (ManCast).
  */
 object PhuHuynh {
     const val GOI = "vn.tivikit.khoa"

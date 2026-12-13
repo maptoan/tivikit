@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# CHƯA DÙNG / CHƯA CHỐT XOÁ (G12 nhịp S, 13/12/2026): script tàn dư trỏ file .env ngoài kho này
+# (không có trong repo) nên không chạy được như hiện trạng; giữ lại chờ chủ kho quyết xoá/giữ,
+# không phải một phần của quá trình dựng/phát hành.
 """Đọc (CHỈ ĐỌC) thư người dùng trả lời về cleantv@ / contest@ — hộp Migadu cleantv-hop@alexvgs.tech qua IMAP.
 Không đánh dấu đã đọc (BODY.PEEK), không xoá. Mật khẩu ở .env.mail (không vào git).
 usage: scripts/doc-thu.py [số ngày, mặc định 3]"""

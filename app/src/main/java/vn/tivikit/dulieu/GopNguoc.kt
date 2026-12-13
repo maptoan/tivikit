@@ -109,7 +109,7 @@ object GopNguoc {
             append(", $os")
             if (banDung.isNotBlank()) append(", firmware $banDung")
             append('\n')
-            append("# Exported by TiviKit $banApp (github.com/Circling5714/tivikit), which disables with pm disable-user over\n")
+            append("# Exported by TiviKit $banApp (github.com/maptoan/tivikit), which disables with pm disable-user over\n")
             append("# wireless ADB: the packages it disabled on this TV since $ngayTat")
             append(if (conTat != null) ", still disabled on $homNay.\n" else "; not re-checked on the TV since.\n")
             if (homeTruoc.isNotBlank()) append("# Stock launcher: $homeTruoc" +

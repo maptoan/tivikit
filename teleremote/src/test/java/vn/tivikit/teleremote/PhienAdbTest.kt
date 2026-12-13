@@ -28,7 +28,7 @@ class PhienAdbTest {
     val tam = TemporaryFolder()
 
     @Test
-    fun khoaRiengCuaMapVoice() {
+    fun khoaRiengCuaTeleRemote() {
         val thuMuc = tam.newFolder()
         val a = PhienAdb.khoa(thuMuc)
         assertEquals((a.public as RSAPublicKey).modulus, (PhienAdb.khoa(thuMuc).public as RSAPublicKey).modulus)

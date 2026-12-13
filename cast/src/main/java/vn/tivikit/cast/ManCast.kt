@@ -52,7 +52,8 @@ import java.util.Locale
 /**
  * Màn Cast SmartTube trên tivi (28/10/2026, biểu tượng trong danh sách app): mã TV chữ to cho khách liên kết (không cần
  * cầm điện thoại có MTVkit), điện thoại đã cast (duyệt, chặn, xoá), tạm ngừng nhận cast, đổi tên, huỷ mọi liên kết.
- * Việc quản lý cần mã bố mẹ khi Khoá trẻ em đang chạy (ManCoMa); xem mã thì ai cũng xem được.
+ * Việc quản lý cần mã bố mẹ khi Khoá trẻ em đang chạy (ManCoMa); mã TV cũng bị che (••••) tới khi phụ huynh
+ * xác nhận mã, Khoá trẻ em không chạy thì hiện thẳng.
  */
 class ManCast : ManCoMa() {
     private val kho by lazy { Kho(this) }

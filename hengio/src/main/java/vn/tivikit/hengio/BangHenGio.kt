@@ -29,7 +29,7 @@ import java.util.Locale
 /**
  * Màn Hẹn giờ trên tivi (31/10/2026), dùng remote của tivi: việc kế tiếp, hẹn tắt tivi sau X phút, việc một lần đang chờ,
  * lịch hằng tuần (thêm / sửa / xoá / bật tắt), việc một lần lúc HH:MM, lần chạy gần đây. Khoá trẻ em đang bật thì việc
- * đổi lịch cần mã bố mẹ (màn XacNhan của Khoá trẻ em, như app Cast), trừ hẹn tắt tivi. Dựng bằng View thường (app nhỏ, mở
+ * đổi lịch cần mã bố mẹ (màn XacNhan của Khoá trẻ em, như app Cast), kể cả hẹn tắt tivi. Dựng bằng View thường (app nhỏ, mở
  * nhanh trên tivi yếu); mỗi màn con (sửa việc, chọn giờ, ngày, app…) vẽ lại cả màn, Back về màn trước.
  */
 class BangHenGio : Activity() {
@@ -183,8 +183,8 @@ class BangHenGio : Activity() {
                     Chu.nhatKy(o.optString("viec"), o.optString("kq"), ::ten), 14f, XAM), lp(4))
             }
         }
-        cot.addView(chu(t("Lịch này cũng sửa được trong MTVkit trên điện thoại. Khoá trẻ em đang bật thì thêm, sửa, xoá hay huỷ việc cần mã bố mẹ; hẹn tắt tivi thì không cần.",
-            "This schedule can also be changed in MTVkit on the phone. While the Kids lock is on, adding, editing, deleting or cancelling needs the parent code; setting a turn-off doesn't."), 13f, XAM), lp(22))
+        cot.addView(chu(t("Lịch này cũng sửa được trong MTVkit trên điện thoại. Khoá trẻ em đang bật thì thêm, sửa, xoá, huỷ việc hay hẹn tắt tivi đều cần mã bố mẹ.",
+            "This schedule can also be changed in MTVkit on the phone. While the Kids lock is on, adding, editing, deleting, cancelling or setting a turn-off all need the parent code."), 13f, XAM), lp(22))
         hien(cot, theChinh ?: if (Build.VERSION.SDK_INT >= 28) "sau-30" else "them")
         dauChinh = dau()
         phutChinh = bay / 60_000

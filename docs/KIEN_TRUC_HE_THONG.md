@@ -44,7 +44,7 @@ flowchart TD
         end
 
         subgraph Headless ["Công cụ không cài đặt"]
-            TrenTV["tren-tv.jar\n(app_process: Quét icon, tên app, RAM)"]
+            TrenTV["tren-tv.jar\n(app_process: tên + ảnh app)"]
         end
     end
 
@@ -66,7 +66,7 @@ flowchart TD
 - **Nhiệm vụ chính:**
   - Giao diện người dùng trên điện thoại hoặc TV Box (thích ứng màn hình cảm ứng lẫn D-pad TV).
   - Quản lý vòng đời kết nối ADB qua TCP (`libadb-android`) và Wireless Debugging (ghép đôi TLS mã 6 số qua `AdbKeyPair` tạo bằng Bouncy Castle).
-  - Quản lý dữ liệu mẫu thiết bị (`app/src/main/assets/du-lieu.json` với **513 mẫu TV** đồng bộ từ CleanYourTV).
+  - Quản lý dữ liệu mẫu thiết bị (`app/src/main/assets/du-lieu.json` với **537 mẫu TV** đồng bộ từ CleanYourTV).
   - Điều khiển màn hình thời gian thực qua kênh Scrcpy (nhúng `scrcpy-server.jar v5.0.1`).
   - Hỗ trợ điều khiển TV LG webOS qua giao thức WebSocket SSAP và SSH root tự động cài LG TV Vibehack.
 
@@ -74,7 +74,7 @@ flowchart TD
 - **Tên gói:** `vn.tivikit.launcher`
 - **Nhiệm vụ chính:**
   - Giao diện Home màn hình lớn chuẩn TV (Leanback / TV Focus API).
-  - Hiệu ứng kính mờ (Frosted glass) với thuật toán Stack Blur tối ưu hoá RGB_565 chạy mượt trên Android 8 đến 14.
+  - Hiệu ứng kính mờ (Frosted glass) với Box Blur 3 lượt tách chiều ngang/dọc xấp xỉ Gauss (`LamMo.kt`, ảnh nền thu nhỏ 1/8) chạy mượt trên Android 8 đến 14.
   - Dock ứng dụng thông minh: Tự động phân tách app đã ghim và app mở gần đây thông qua `UsageStatsManager`.
   - Thẻ **Đang phát**: Bắt sóng `MediaSessionManager` để hiển thị bài nhạc/video đang phát của SmartTube/YouTube Music, hỗ trợ tạm dừng và phát tiếp trực tiếp từ remote.
   - Tích hợp Lịch âm Việt Nam (thuật toán Hồ Ngọc Đức), thời tiết Open-Meteo và Kinh Pháp Cú hàng ngày.
@@ -109,7 +109,7 @@ flowchart TD
 ### 2.7. Module `:iptv` & `:kenh` (Trình Phát IPTV & Kênh Nhanh)
 - **Tên gói:** `vn.tivikit.iptv` & `vn.tivikit.kenh*`
 - **Nhiệm vụ chính:**
-  - `:iptv`: Trình phát luồng video Media3 (ExoPlayer) tối ưu riêng cho TV, đọc playlist M3U/M3U8 từ bộ nhớ hoặc URL từ xa, tự động chuyển luồng dự phòng.
+  - `:iptv`: Trình phát luồng video Media3 (ExoPlayer) tối ưu riêng cho TV, chỉ tải playlist M3U/M3U8 từ URL đã lưu (bản lưu trong thư mục riêng của app), không đọc bộ nhớ ngoài, không tự chuyển luồng dự phòng (chọn nguồn dự phòng là việc của `:mapvoice`).
   - `:kenh`: Các shortcut độc lập (tối đa 6 ô kênh) gán trực tiếp lên thanh Dock hoặc nút số remote để mở đài truyền hình yêu thích chỉ bằng 1 thao tác.
 
 ### 2.8. Module `:teleremote` (Bot Telegram Điều Khiển TV)
@@ -119,8 +119,8 @@ flowchart TD
   - Hỗ trợ gửi tin nhắn lên màn hình TV, chụp ảnh màn hình, kiểm tra mạng, dọn RAM và hẹn giờ tắt từ xa.
 
 ### 2.9. Module `:go` & `:trentv` (Tiện Ích Nhập Liệu & Công Cụ Hệ Thống)
-- **Module `:go` (`vn.tivikit.go`):** Bàn phím ảo IME phụ trợ gõ tiếng Việt có dấu chuẩn Telex/VNI trên TV khi điều khiển từ xa.
-- **Module `:trentv` (`tren-tv.jar`):** Được biên dịch thành file DEX/JAR đóng gói sẵn trong assets. Khi app điều khiển cần lấy thông tin chi tiết (tên app chuẩn, icon bitmap chất lượng cao), nó đẩy file này vào `/data/local/tmp` và gọi qua `app_process / vn.tivikit.trentv.TenApp` để đọc dữ liệu tốc độ cao mà không cần cài thêm package nào vào Android.
+- **Module `:go` (`vn.tivikit.go`):** Bộ gõ trung gian không hiện bàn phím: MTVkit bật tạm nó, gửi chữ có dấu qua `ChuProvider` (chỉ nhận từ ADB), nó đưa chữ vào ô nhập đang chọn rồi trả bàn phím cũ của TV. Không phải bộ gõ Telex/VNI cho người dùng gõ bằng remote.
+- **Module `:trentv` (`tren-tv.jar`):** Được biên dịch thành file DEX/JAR đóng gói sẵn trong assets. Khi app điều khiển cần lấy thông tin chi tiết (tên app chuẩn, icon bitmap chất lượng cao), nó đẩy file này vào `/data/local/tmp` và gọi qua `app_process / vn.tivikit.trentv.TenApp` để lấy tên + ảnh app tốc độ cao mà không cần cài thêm package nào vào Android (không đọc RAM).
 
 ---
 
@@ -132,19 +132,19 @@ flowchart TD
 
 ### 3.2. Cơ chế Canh gác (Watchdog) Bảo vệ TV
 Khi người dùng thay đổi Launcher mặc định, MTVkit tự động thiết lập một tiến trình giám sát nền (`watchdog`) trong 3 phút trên TV:
-1. Ghi hạn bảo vệ vào `/data/local/tmp/tivikit-gac-han`.
-2. Nếu sau 3 phút điện thoại mất kết nối, hết pin hoặc TV gặp sự cố crash, tiến trình watchdog sẽ tự động khôi phục Launcher gốc của nhà sản xuất, đảm bảo TV không bao giờ bị rơi vào tình trạng màn hình đen hoặc mất launcher.
+1. Ghi kịch bản canh gác `/data/local/tmp/cleantv-gac.sh` kèm token (`cleantv-gac-token`) và hạn bảo vệ (`cleantv-gac-han`, 180 giây, gia hạn khi còn nối).
+2. Nếu hết hạn mà điện thoại mất kết nối, hết pin hoặc TV gặp sự cố crash, tiến trình watchdog sẽ tự động khôi phục Launcher gốc của nhà sản xuất, đảm bảo TV không bao giờ bị rơi vào tình trạng màn hình đen hoặc mất launcher.
 
 ### 3.3. Kiến trúc Bảo mật Chiều sâu (5 lớp Defense-in-Depth)
 1. **Cách ly IPC & Quyền chữ ký số nội bộ (`vn.tivikit.permission.NOI_BO`):**
-   - Toàn bộ 9 `ContentProvider` ở các module phụ chỉ nhận lời gọi từ `SHELL_UID`, `root` hoặc chính UID của app.
-   - Các Activity điều phối nội bộ (`XacNhan`, `KhoaNgay`, `MoTuDong`, `PhatKenh`) đều bảo vệ bằng quyền `signature` dùng chung chứng chỉ MTVkit, kèm kiểm tra `launchedFromPackage` trên Android 14+.
+   - 9 `ContentProvider` ở các module phụ kiểm UID người gọi: phần lớn chỉ nhận `SHELL_UID` (ADB), `root` hoặc chính UID của app; riêng `ChuProvider` (`:go`) chặt hơn, chỉ `SHELL_UID`/`root`; riêng `:teleremote` cho app phụ cùng khoá ký gọi 3 method báo tin (`xin-them-gio`, `sap-tat`, `auto-reboot` — chỉ làm bot nhắn chủ TV).
+   - Các Activity điều phối nội bộ (`XacNhan`, `KhoaNgay`, `MoTuDong`, `PhatKenh`) gắn quyền `signature` dùng chung chứng chỉ MTVkit trong manifest; trong code, `XacNhan`/`KhoaNgay` kiểm `callingPackage` + `checkSignatures`, còn `MoTuDong`/`PhatKenh` kiểm `launchedFromPackage` + `checkSignatures` trên Android 14+ (SDK 34, bỏ qua gói `android`/`com.android.shell`).
 2. **Bảo vệ luồng tải & Cập nhật OTA (`CapNhat.kt`, `TaiLink`):**
-   - Tự cập nhật MTVkit kiểm tra `https://`, kích thước byte chính xác, mã băm SHA-256 và khớp chữ ký số trước khi cài.
+   - Tự cập nhật MTVkit tải qua `https://` (GitHub Releases), kiểm tra kích thước byte và mã băm SHA-256 trước khi cài. Kiểm khớp chữ ký số của APK tải về trước khi cài là cam kết **chưa làm** (gói G3 sẽ làm) — hiện chưa có bước này trong code.
    - `TaiLink` bắt buộc `https://` cho kho gợi ý `GoiY`, cấm tuyệt đối chuyển hướng hạ cấp `HTTPS → HTTP`, chặn DNS rebinding nội bộ và giới hạn dung lượng tải tối đa 1,5 GB.
 3. **Chống SSRF nội bộ trên M3U & Map Voice:**
    - Lọc bỏ địa chỉ loopback (`127.0.0.0/8`, `::1`, dạng số nguyên/hex), `localhost`, link-local (`169.254.0.0/16`) và giao thức ngoài `http/https` khi đọc danh sách kênh M3U và khi kiểm tra luồng sống (vẫn hỗ trợ máy chủ NAS / `udpxy` mạng LAN gia đình).
 4. **Ghim chứng chỉ lần đầu (TOFU) cho TV LG webOS:**
-   - Lưu và đối chiếu dấu vân tay SHA-256 của chứng chỉ TLS cổng 3001 (`KetNoiLg.kt`) và khóa máy chủ SSH cổng 22 (`SshLg.kt`) trước khi gửi mật khẩu root.
-5. **Mã hoá dữ liệu nhạy cảm bằng phần cứng (`MaHoaKho.kt`):**
-   - Mã hoá hạt giống TOTP Khoá trẻ em, Bot Token Telegram, `client-key` và mật khẩu SSH TV LG bằng **AES-256-GCM qua `AndroidKeyStore`** (IV ngẫu nhiên 12 byte, tự động nâng cấp từ dữ liệu cũ và duy trì `android:allowBackup="false"` trên toàn bộ 11 module).
+   - Lưu và đối chiếu dấu vân tay SHA-256 của chứng chỉ TLS cổng 3001 (`KetNoiLg.kt`) và khóa máy chủ SSH cổng 22 (`SshLg.kt`) trước khi gửi mật khẩu root. Lưu ý trạng thái hiện tại: kết nối SSAP thử `ws://` cổng 3000 (không mã hoá) trước, TV từ chối mới sang `wss://` cổng 3001 có ghim TOFU; bỏ đường `ws` chỉ dùng `wss` là cam kết **chưa làm** (gói G5 sẽ làm).
+5. **Mã hoá dữ liệu nhạy cảm (`MaHoaKho.kt`):**
+   - Mã hoá hạt giống TOTP Khoá trẻ em, Bot Token Telegram, `client-key` và mật khẩu SSH TV LG bằng **AES-256-GCM qua `AndroidKeyStore`** (khoá do hệ thống giữ; code không kiểm `isInsideSecureHardware`/StrongBox nên không khẳng định khoá nằm trong phần cứng bảo mật; IV ngẫu nhiên 12 byte, tự động nâng cấp từ dữ liệu cũ và duy trì `android:allowBackup="false"` trên toàn bộ 11 module).

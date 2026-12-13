@@ -1,6 +1,7 @@
 package vn.tivikit.launcher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,6 +29,12 @@ class LamMoTest {
         assertTrue("đã loang sang bên: $canh", canh > 0)
         assertEquals(0, xa)
         assertTrue(px.all { (it ushr 24) == 0xFF })
+    }
+
+    @Test
+    fun kichThuocTranIntThiBiChan() {
+        // 50000 * 50000 tràn Int thành số âm: kiểm biên phải nhân Long mới thấy px quá nhỏ mà chặn.
+        assertThrows(IllegalArgumentException::class.java) { lamMo(IntArray(4), 50_000, 50_000, 1) }
     }
 
     @Test

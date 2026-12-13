@@ -24,9 +24,10 @@ import org.json.JSONObject
  *   content call --uri content://vn.tivikit.teleremote --method thu --arg '{"chu":"ℹ️ Tivi"}' / '{"nut":"k:19"}'
  *     (làm như chủ tivi vừa nhắn / bấm, "vaiTro":"thanh-vien" thì như thành viên, "anh":"<đường dẫn>" = ảnh coi như vừa gửi
  *     (trong thư mục của app); trả chữ bot sẽ trả lời kèm chữ trên nút; để thử không cần Telegram)
- *   xin-them-gio (lý do khoá) / sap-tat (lúc tắt, ms): app Khoá trẻ em / Hẹn giờ báo để bot nhắn chủ tivi kèm nút.
+ *   xin-them-gio (lý do khoá) / sap-tat (lúc tắt, ms) / auto-reboot (lỗi hay bỏ qua khởi động lại): app Khoá trẻ
+ *   em / Hẹn giờ báo để bot nhắn chủ tivi kèm nút.
  * Chỉ nhận lời gọi từ shell (ADB) hoặc root: app khác trên tivi không đọc được token hay đổi người được dùng. Riêng
- * xin-them-gio, sap-tat thì app phụ cùng khoá ký với MTVkit cũng gọi được (chỉ làm bot nhắn chủ tivi).
+ * xin-them-gio, sap-tat, auto-reboot thì app phụ cùng khoá ký với MTVkit cũng gọi được (chỉ làm bot nhắn chủ tivi).
  */
 class CauHinhProvider : ContentProvider() {
     override fun onCreate() = true

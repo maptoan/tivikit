@@ -55,7 +55,7 @@ data class BanSaoLuu(
     }
 }
 
-class KhoSaoLuu(context: Context) {
+class KhoSaoLuu(private val context: Context) {
     private val thuMuc = File(context.filesDir, "sao-luu").apply { mkdirs() }
 
     private fun file(khoa: String) = File(thuMuc, "$khoa.json")
@@ -91,4 +91,44 @@ class KhoSaoLuu(context: Context) {
     fun xoa(khoa: String) { file(khoa).delete() }
 
     fun duongDan(khoa: String): File = file(khoa)
+
+    /**
+     * T01 đợt 2: kho tiến độ/biên bản khôi phục ở thư mục riêng `khoi-phuc/`, tách khỏi file mốc gốc.
+     * Ghi nguyên tử qua file tạm + rename, không xóa file đích để thử lại; lỗi ghi trả false
+     * để bộ điều phối chặn lệnh ghi tương ứng / không gắn nhãn đã xác minh.
+     */
+    fun khoTienDo(khoa: String): KhoTienDoKhoiPhuc {
+        val dir = File(context.filesDir, "khoi-phuc").apply { mkdirs() }
+        fun sach(s: String) = s.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        fun ghiNguyenTu(ten: String, noiDung: String): Boolean = runCatching {
+            val dich = File(dir, ten)
+            val tam = File(dir, "$ten.tam")
+            tam.writeText(noiDung)
+            if (!tam.renameTo(dich)) {
+                java.nio.file.Files.move(tam.toPath(), dich.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+            true
+        }.getOrDefault(false)
+        return object : KhoTienDoKhoiPhuc {
+            override fun luu(idKeHoach: String, trangThai: Map<String, TrangThaiBuoc>): Boolean {
+                val o = JSONObject().apply {
+                    put("khoa", khoa); put("idKeHoach", idKeHoach)
+                    put("luc", System.currentTimeMillis())
+                    put("trangThai", JSONObject(trangThai.mapValues { it.value.name }))
+                }
+                return ghiNguyenTu("${sach(khoa)}-${sach(idKeHoach)}.tien-do.json", o.toString(1))
+            }
+            override fun luuBienBan(ketQua: KetQuaKhoiPhuc): Boolean {
+                val o = JSONObject().apply {
+                    put("khoa", khoa); put("idKeHoach", ketQua.idKeHoach)
+                    put("luc", System.currentTimeMillis())
+                    put("daXacMinh", ketQua.daXacMinh); put("daHuy", ketQua.daHuy)
+                    put("trangThai", JSONObject(ketQua.trangThai.mapValues { it.value.name }))
+                }
+                return ghiNguyenTu("${sach(khoa)}-${sach(ketQua.idKeHoach)}.bien-ban.json", o.toString(1))
+            }
+        }
+    }
 }

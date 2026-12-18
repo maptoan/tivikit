@@ -1500,71 +1500,60 @@ class ThaoTacTv(private val adb: KetNoiAdb, private val kho: KhoSaoLuu) {
         return loi
     }
 
-    /** Đưa tivi về như trước: bật lại gói app đã tắt, trả Home gốc, gỡ Home sạch nếu muốn, trả DNS. */
-    fun khoiPhuc(sl: BanSaoLuu, goLauncher: Boolean, bao: (String) -> Unit): List<String> {
+    /** Kết quả khôi phục có sao lưu: lỗi từng bước + đã xác minh đọc lại toàn bộ hay chưa (T01 đợt 2). */
+    data class KetQuaKhoiPhucTv(val loi: List<String>, val daXacMinh: Boolean)
+
+    /**
+     * Đưa tivi về như trước qua bộ điều phối đọc lại từng bước (T01 đợt 2): bật lại gói app đã tắt,
+     * trả Home gốc, trợ năng, bỏ redirect/gỡ Home sạch, gỡ app phụ có chứng cứ provenance, trả DNS.
+     * Chỉ báo đã xác minh khi mọi bước bắt buộc đọc lại khớp và biên bản lưu thành công;
+     * mốc gốc hai bên không bị ghi đè/xóa. App phụ không rõ nguồn gốc bị giữ nguyên và báo rõ.
+     */
+    fun khoiPhuc(sl: BanSaoLuu, goLauncher: Boolean, bao: (String) -> Unit): KetQuaKhoiPhucTv {
+        // App phụ đang có mặt: khóa, ô kênh, hẹn giờ, cast, map voice, tele remote, IPTV, bộ gõ,
+        // MTVkit Launcher, app phụ bản cũ. Gỡ qua helper sẵn có nhưng chỉ khi kế hoạch cho phép.
+        val phuDangCo = mutableListOf<String>()
+        val goPhuTheoGoi = mutableMapOf<String, () -> Unit>()
+        fun themPhu(pkg: String, co: Boolean, go: () -> Unit) {
+            if (co) { phuDangCo += pkg; goPhuTheoGoi[pkg] = go }
+        }
+        themPhu(PKG_KHOA, khoaDaCai()) { tatKhoa(go = true) }
+        oKenhDaCai().forEach { o -> themPhu(KenhNhanh.goiCua(o), true) { goKenh(o) } }
+        themPhu(HenGio.GOI, henGioDaCai()) { goHenGio() }
+        themPhu(CastSmartTube.GOI, castDaCai()) { goCast() }
+        themPhu(MapVoice.GOI, mapVoiceDaCai()) { goMapVoice() }
+        themPhu(TeleRemote.GOI, teleRemoteDaCai()) { goTeleRemote() }
+        themPhu(Iptv.GOI, iptvDaCai()) { goIptv() }
+        themPhu(GoChu.GOI, boGoDaCai()) { goBoGo() }
+        themPhu(TiviKitLauncher.GOI, tklDaCai()) { goTklHet() }
+        appPhuCu().forEach { pkg -> themPhu(pkg, true) {
+            boTroNang(GoiCu.DICH_VU_KHOA); boTroNang(GoiCu.DICH_VU_HEN_GIO); sh("pm uninstall $pkg")
+        } }
+
+        val (keHoach, biChan) = LapKeHoachKhoiPhuc.lap(sl, goLauncher, pkgHome, phuDangCo)
+        val chong = ChongKhoiPhucAdb(
+            sh = { sh(it) },
+            dinhDanhTv = { docThongTin().first.khoaLuu },
+            sl = sl,
+            bao = { id -> bao(t("Khôi phục: $id", "Restoring: $id")) },
+            goPhu = { pkg -> goPhuTheoGoi[pkg]?.invoke() },
+            boDichHome = { boDichHome() },
+            docCauHinhHome = { docCauHinhTv()?.let { j ->
+                mapOf("home_target" to j.opt("home_target").takeIf { it != org.json.JSONObject.NULL },
+                      "stock_home_redirect" to j.opt("stock_home_redirect").takeIf { it != org.json.JSONObject.NULL })
+            } },
+        )
+        val kq = vn.tivikit.dulieu.DieuPhoiKhoiPhuc(chong, kho.khoTienDo(sl.khoa)).chay(keHoach)
         val loi = mutableListOf<String>()
-        val ds = sl.daTatBoiApp.toList()
-        ds.forEachIndexed { i, p ->
-            bao(t("Bật lại ${i + 1}/${ds.size}: $p", "Re-enabling ${i + 1}/${ds.size}: $p"))
-            val out = runCatching { sh("pm enable --user 0 $p") }.getOrElse { t("lỗi ${it.message}", "error ${it.message}") }
-            when {
-                out.contains("enabled") -> { sl.daTatBoiApp -= p; /* T01: tiến độ không ghi đè mốc gốc */ Unit }
-                // Gói đã rời tivi sau khi dọn (1/11/2026, TX3 có com.tcl.browser của mẫu tivi): không còn gì để bật lại, bỏ khỏi
-                // bản sao lưu. Trước đây nó nằm lại mãi, Khôi phục lần nào cũng chỉ "xong một phần".
-                LoiPm.khongCoGoi(out) && khongConGoi(p) -> {
-                    bao(t("$p không còn trên tivi, bỏ qua.", "$p is no longer on the TV, skipped."))
-                    sl.daTatBoiApp -= p; /* T01: tiến độ không ghi đè mốc gốc */ Unit
-                }
-                else -> loi += "$p: ${LoiPm.gon(out)}"
-            }
+        kq.trangThai.filterValues { it != vn.tivikit.dulieu.TrangThaiBuoc.DA_XAC_MINH }
+            .forEach { (id, tt) -> loi += "$id: $tt" }
+        biChan.forEach { pkg ->
+            loi += t("$pkg: giữ nguyên, bản sao lưu không chứng minh app do MTVkit cài.",
+                     "$pkg: kept, the backup does not prove MTVkit installed it.")
         }
-        if (sl.launcherDaCai) {
-            bao(t("Trả Home gốc…", "Restoring the stock Home…"))
-            val goc = sl.homeTruoc
-            if (goc.isNotBlank() && HOME_SACH.none { goc.startsWith("$it/") }) {
-                sh("cmd package set-home-activity --user 0 $goc")
-            }
-            // Trả danh sách dịch vụ trợ năng như trước khi làm (app có thể đã bật HomeKeyService / InputKeyService).
-            val tc = sl.truyCapTruoc
-            if (tc.isBlank() || tc == "null") sh("settings delete secure enabled_accessibility_services")
-            else sh("settings put secure enabled_accessibility_services '$tc'")
-            if (goLauncher) {
-                bao(t("Gỡ Home sạch…", "Removing the clean Home…"))
-                HOME_SACH.filter { it == PKG_HOME || it == pkgHome }.forEach { sh("pm uninstall $it") }
-            } else boDichHome() // Home sạch ở lại: thôi mở đè lên Home gốc.
-            sl.launcherDaCai = !goLauncher && sl.launcherDaCai
-            sl.homeGocDaTat = ""
-            sl.homeDaDoi = false
-            /* T01: tiến độ không ghi đè mốc gốc */ Unit
-        }
-        if (sl.homeDaDoi) {
-            // Home đổi ở màn Quản lý launcher, tivi chưa từng cài Home sạch bằng app (27/10/2026): đặt lại Home như trước.
-            val goc = sl.homeTruoc
-            if (goc.contains('/') && !goc.startsWith("android/") && HOME_SACH.none { goc.startsWith("$it/") }) {
-                bao(t("Trả Home như trước…", "Restoring the previous Home…"))
-                sh("cmd package set-home-activity --user 0 $goc")
-            }
-            boDichHome()
-            sl.homeDaDoi = false
-            /* T01: tiến độ không ghi đè mốc gốc */ Unit
-        }
-        if (sl.dnsDaDoi) {
-            bao(t("Trả DNS như cũ…", "Restoring DNS…"))
-            datDnsTho(sl.dnsModeTruoc, sl.dnsHostTruoc)
-            sl.dnsDaDoi = false; /* T01: tiến độ không ghi đè mốc gốc */ Unit
-        }
-        if (khoaDaCai()) { bao(t("Gỡ Khoá trẻ em…", "Removing the Kids lock…")); runCatching { tatKhoa(go = true) } }
-        oKenhDaCai().takeIf { it.isNotEmpty() }?.let { ds -> bao(t("Gỡ Kênh nhanh…", "Removing Quick channel…")); ds.forEach { runCatching { goKenh(it) } } }
-        if (henGioDaCai()) { bao(t("Gỡ Hẹn giờ…", "Removing the Timer…")); runCatching { goHenGio() } }
-        if (castDaCai()) { bao(t("Gỡ Cast SmartTube…", "Removing Cast to SmartTube…")); runCatching { goCast() } }
-        if (mapVoiceDaCai()) { bao(t("Gỡ Map Voice…", "Removing Map Voice…")); runCatching { goMapVoice() } }
-        if (teleRemoteDaCai()) { bao(t("Gỡ Tele Remote…", "Removing Tele Remote…")); runCatching { goTeleRemote() } }
-        if (iptvDaCai()) { bao(t("Gỡ app IPTV…", "Removing the IPTV app…")); runCatching { goIptv() } }
-        if (boGoDaCai()) { bao(t("Gỡ bộ gõ tiếng Việt…", "Removing the Vietnamese typing helper…")); runCatching { goBoGo() } }
-        // MTVkit Launcher đang là Home cũng gỡ: Home được đặt lại ở trên (có sao lưu) hay ngay bên dưới (không sao lưu).
-        if (tklDaCai()) { bao(t("Gỡ MTVkit Launcher…", "Removing MTVkit Launcher…")); runCatching { goTklHet() } }
-        goAppPhuCu(bao)
-        return loi
+        if (keHoach.buoc.isEmpty() && biChan.isEmpty())
+            loi += t("Không có thao tác nào trong phạm vi bản sao lưu.", "No actions in the backup's scope.")
+        return KetQuaKhoiPhucTv(loi, kq.daXacMinh && keHoach.buoc.isNotEmpty())
     }
 
     // ---------- Khoá trẻ em (app vn.tivikit.khoa, 23/10/2026) ----------

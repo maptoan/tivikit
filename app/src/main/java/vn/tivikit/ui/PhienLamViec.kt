@@ -1952,15 +1952,15 @@ class PhienLamViec(app: Application) : AndroidViewModel(app) {
         nhatKy.clear()
         // Làm trên bản sao tiến độ; mốc gốc hai bên không bị ghi đè/xóa (T01).
         val tienDo = sl.copy(daTatBoiApp = sl.daTatBoiApp.toMutableSet())
-        val loiKp = io { tv.khoiPhuc(tienDo, goLauncher) { s -> ghiTuIo(s) } }
+        val kqKp = io { tv.khoiPhuc(tienDo, goLauncher) { s -> ghiTuIo(s) } }
         veApp()
         vn.tivikit.Dem.gui(ctx, "khoi-phuc", tenTiviDem(), sl.daTatBoiApp.size)
-        loiKp.forEach { ghi(t("Lỗi: $it", "Error: $it")) }
-        // T01: không tự xóa mốc ở máy lẫn TV, không báo "đã về như trước"/gợi ý tắt ADB
-        // khi chưa có read-back xác minh từng bước (đợt 2). Mốc giữ nguyên để chạy lại/đối chiếu.
-        khoiPhucXong = false
-        if (loiKp.isEmpty()) ghi(t("Đã chạy các thao tác khôi phục; bản sao lưu vẫn giữ nguyên trên điện thoại và tivi để đối chiếu/chạy lại. Chưa xác minh đọc lại từng mục nên chưa kết luận tivi đã về như trước.", "Restore actions ran; the backup is kept unchanged on phone and TV. Per-item read-back verification is not done yet, so this is not yet confirmed as back to original."))
-        else ghi(t("Khôi phục xong một phần, bản sao lưu vẫn giữ để chạy lại.", "Partly restored; the backup is kept so you can run it again."))
+        kqKp.loi.forEach { ghi(t("Chưa xong: $it", "Not done: $it")) }
+        // T01 đợt 2: chỉ báo đã về như trước khi mọi bước đọc lại khớp + biên bản lưu thành công.
+        // Mốc gốc hai bên vẫn giữ nguyên kể cả khi đã xác minh, để đối chiếu/chạy lại.
+        khoiPhucXong = kqKp.daXacMinh
+        if (kqKp.daXacMinh) ghi(t("Đã khôi phục và xác minh đọc lại từng mục theo bản sao lưu; bản sao lưu vẫn giữ nguyên trên điện thoại và tivi.", "Restored and verified item by item against the backup; the backup is kept unchanged on phone and TV."))
+        else ghi(t("Khôi phục chưa xác minh đầy đủ, bản sao lưu vẫn giữ để chạy lại.", "Restore is not fully verified yet; the backup is kept so you can run it again."))
         saoLuu = kho.doc(info.khoaLuu)
         taiLaiSaoLuu()
     }

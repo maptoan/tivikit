@@ -60,16 +60,27 @@ class KhoSaoLuu(context: Context) {
 
     private fun file(khoa: String) = File(thuMuc, "$khoa.json")
 
-    fun doc(khoa: String): BanSaoLuu? = runCatching { BanSaoLuu.tuJson(JSONObject(file(khoa).readText())) }.getOrNull()
+    fun doc(khoa: String): BanSaoLuu? = (docTrangThai(khoa) as? DocSaoLuu.Co)?.ban
+
+    /** T01: phân biệt không có mốc / mốc hỏng / có mốc; lỗi đọc không suy diễn thành không có. */
+    fun docTrangThai(khoa: String): DocSaoLuu {
+        val f = file(khoa)
+        if (!f.exists()) return DocSaoLuu.KhongCo
+        return runCatching { DocSaoLuu.Co(BanSaoLuu.tuJson(JSONObject(f.readText()))) }
+            .getOrElse { DocSaoLuu.Hong(it.message ?: "không đọc được") }
+    }
 
     /** Ghi qua file tạm rồi đổi tên, để mất điện giữa chừng không làm hỏng bản cũ. */
     @Synchronized fun ghi(b: BanSaoLuu) {
         val dich = file(b.khoa)
         val tam = File(thuMuc, "${b.khoa}.json.tam")
         tam.writeText(b.toJson().toString(1))
+        // T01: không xóa file đích để thử lại — rename lỗi thì giữ nguyên bản cũ, báo lỗi.
         if (!tam.renameTo(dich)) {
-            dich.delete()
-            if (!tam.renameTo(dich)) error("Không ghi được bản sao lưu")
+            runCatching {
+                java.nio.file.Files.move(tam.toPath(), dich.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }.getOrElse { tam.delete(); error("Không ghi được bản sao lưu, bản cũ vẫn giữ nguyên") }
         }
     }
 

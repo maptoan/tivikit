@@ -904,7 +904,8 @@ class PhienLamViec(app: Application) : AndroidViewModel(app) {
         // Điện thoại không có bản sao lưu (gỡ app, đổi máy, người khác dọn) thì lấy bản trên tivi.
         val slMay = kho.doc(info.khoaLuu)
         saoLuu = (slMay ?: io { tv.docSaoLuuTrenTv(info.khoaLuu) })?.also { b ->
-            b.ip = host; io { tv.luuSaoLuu(b) }
+            // T01: tuyến khôi phục không ghi đè/copy-back mốc gốc trước khi xác nhận đích.
+            if (!dangKhoiPhuc) { b.ip = host; io { tv.luuSaoLuu(b) } }
         }
         saoLuuTuTv = slMay == null && saoLuu != null
         // Xiaomi: sau khi đổi Home, nút INPUT của remote không mở bảng nguồn nữa (upstream #1368) — bật sẵn để Home sạch nhận.
@@ -1924,8 +1925,11 @@ class PhienLamViec(app: Application) : AndroidViewModel(app) {
 
     // ---------- Khôi phục ----------
 
+    /** T01: đích bản sao được chọn, khóa khi mở khôi phục; sai TV thì không ghi. */
+    var dichKhoiPhuc: String? = null
     fun moKhoiPhuc(b: BanSaoLuu) {
         dangKhoiPhuc = true; khoiPhucXong = false
+        dichKhoiPhuc = b.khoa
         ip = b.ip
         man = Man.KET_NOI
     }
@@ -1937,18 +1941,26 @@ class PhienLamViec(app: Application) : AndroidViewModel(app) {
 
     private fun khoiPhucCoSaoLuu(goLauncher: Boolean) = chay(t("Đang khôi phục…", "Restoring…")) {
         val info = thongTin ?: return@chay
-        val sl = kho.doc(info.khoaLuu) ?: error(t("Tivi này chưa có bản sao lưu trong máy.", "This phone has no backup for this TV."))
+        // T01: sai TV so với đích đã chọn => chặn trước mọi lệnh ghi.
+        if (dichKhoiPhuc != null && dichKhoiPhuc != info.khoaLuu)
+            error(t("Tivi đang nối không phải tivi của bản sao lưu đã chọn; chưa ghi gì, bản sao lưu vẫn giữ.", "Connected TV is not the TV of the chosen backup; nothing was written, backup kept."))
+        val sl = when (val d = kho.docTrangThai(info.khoaLuu)) {
+            is vn.tivikit.dulieu.DocSaoLuu.Co -> d.ban
+            is vn.tivikit.dulieu.DocSaoLuu.Hong -> error(t("Bản sao lưu trong máy bị hỏng/không đọc được (${d.lyDo}); không tự chuyển sang khôi phục không sao lưu.", "Phone backup is unreadable (${d.lyDo}); not falling back to no-backup restore."))
+            vn.tivikit.dulieu.DocSaoLuu.KhongCo -> error(t("Tivi này chưa có bản sao lưu trong máy.", "This phone has no backup for this TV."))
+        }
         nhatKy.clear()
-        val loiKp = io { tv.khoiPhuc(sl, goLauncher) { s -> ghiTuIo(s) } }
+        // Làm trên bản sao tiến độ; mốc gốc hai bên không bị ghi đè/xóa (T01).
+        val tienDo = sl.copy(daTatBoiApp = sl.daTatBoiApp.toMutableSet())
+        val loiKp = io { tv.khoiPhuc(tienDo, goLauncher) { s -> ghiTuIo(s) } }
         veApp()
         vn.tivikit.Dem.gui(ctx, "khoi-phuc", tenTiviDem(), sl.daTatBoiApp.size)
         loiKp.forEach { ghi(t("Lỗi: $it", "Error: $it")) }
-        if (loiKp.isEmpty() && sl.daTatBoiApp.isEmpty() && !sl.launcherDaCai && !sl.dnsDaDoi && !sl.homeDaDoi) {
-            kho.xoa(sl.khoa)
-            io { tv.xoaSaoLuuTrenTv() }
-            khoiPhucXong = true
-            ghi(t("Đã khôi phục xong, xoá bản sao lưu.", "Restore complete, backup removed."))
-        } else ghi(t("Khôi phục xong một phần, bản sao lưu vẫn giữ để chạy lại.", "Partly restored; the backup is kept so you can run it again."))
+        // T01: không tự xóa mốc ở máy lẫn TV, không báo "đã về như trước"/gợi ý tắt ADB
+        // khi chưa có read-back xác minh từng bước (đợt 2). Mốc giữ nguyên để chạy lại/đối chiếu.
+        khoiPhucXong = false
+        if (loiKp.isEmpty()) ghi(t("Đã chạy các thao tác khôi phục; bản sao lưu vẫn giữ nguyên trên điện thoại và tivi để đối chiếu/chạy lại. Chưa xác minh đọc lại từng mục nên chưa kết luận tivi đã về như trước.", "Restore actions ran; the backup is kept unchanged on phone and TV. Per-item read-back verification is not done yet, so this is not yet confirmed as back to original."))
+        else ghi(t("Khôi phục xong một phần, bản sao lưu vẫn giữ để chạy lại.", "Partly restored; the backup is kept so you can run it again."))
         saoLuu = kho.doc(info.khoaLuu)
         taiLaiSaoLuu()
     }
@@ -2009,7 +2021,9 @@ class PhienLamViec(app: Application) : AndroidViewModel(app) {
         veApp()
         vn.tivikit.Dem.gui(ctx, "khoi-phuc", tenTiviDem(), goiTatKhongSaoLuu?.size ?: 0, "khong-sao-luu")
         loiKp.forEach { ghi(t("Lỗi: $it", "Error: $it")) }
-        if (loiKp.isEmpty()) khoiPhucXong = true
+        // T01: đường không mốc không dùng thông điệp "về như trước" (khoiPhucXong giữ false).
+        khoiPhucXong = false
+        if (loiKp.isEmpty()) ghi(t("Đã chạy khôi phục không sao lưu; không có mốc để xác minh tivi đã về như trước.", "No-backup restore ran; there is no snapshot to verify the TV is back to original."))
         else ghi(t("Khôi phục xong một phần, chạy lại để thử tiếp.", "Partly restored; run it again to retry."))
         goiTatKhongSaoLuu = null
     }

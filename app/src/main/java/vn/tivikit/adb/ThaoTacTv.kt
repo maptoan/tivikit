@@ -1508,12 +1508,12 @@ class ThaoTacTv(private val adb: KetNoiAdb, private val kho: KhoSaoLuu) {
             bao(t("Bật lại ${i + 1}/${ds.size}: $p", "Re-enabling ${i + 1}/${ds.size}: $p"))
             val out = runCatching { sh("pm enable --user 0 $p") }.getOrElse { t("lỗi ${it.message}", "error ${it.message}") }
             when {
-                out.contains("enabled") -> { sl.daTatBoiApp -= p; luuSaoLuu(sl) }
+                out.contains("enabled") -> { sl.daTatBoiApp -= p; /* T01: tiến độ không ghi đè mốc gốc */ Unit }
                 // Gói đã rời tivi sau khi dọn (1/11/2026, TX3 có com.tcl.browser của mẫu tivi): không còn gì để bật lại, bỏ khỏi
                 // bản sao lưu. Trước đây nó nằm lại mãi, Khôi phục lần nào cũng chỉ "xong một phần".
                 LoiPm.khongCoGoi(out) && khongConGoi(p) -> {
                     bao(t("$p không còn trên tivi, bỏ qua.", "$p is no longer on the TV, skipped."))
-                    sl.daTatBoiApp -= p; luuSaoLuu(sl)
+                    sl.daTatBoiApp -= p; /* T01: tiến độ không ghi đè mốc gốc */ Unit
                 }
                 else -> loi += "$p: ${LoiPm.gon(out)}"
             }
@@ -1535,7 +1535,7 @@ class ThaoTacTv(private val adb: KetNoiAdb, private val kho: KhoSaoLuu) {
             sl.launcherDaCai = !goLauncher && sl.launcherDaCai
             sl.homeGocDaTat = ""
             sl.homeDaDoi = false
-            luuSaoLuu(sl)
+            /* T01: tiến độ không ghi đè mốc gốc */ Unit
         }
         if (sl.homeDaDoi) {
             // Home đổi ở màn Quản lý launcher, tivi chưa từng cài Home sạch bằng app (27/10/2026): đặt lại Home như trước.
@@ -1546,12 +1546,12 @@ class ThaoTacTv(private val adb: KetNoiAdb, private val kho: KhoSaoLuu) {
             }
             boDichHome()
             sl.homeDaDoi = false
-            luuSaoLuu(sl)
+            /* T01: tiến độ không ghi đè mốc gốc */ Unit
         }
         if (sl.dnsDaDoi) {
             bao(t("Trả DNS như cũ…", "Restoring DNS…"))
             datDnsTho(sl.dnsModeTruoc, sl.dnsHostTruoc)
-            sl.dnsDaDoi = false; luuSaoLuu(sl)
+            sl.dnsDaDoi = false; /* T01: tiến độ không ghi đè mốc gốc */ Unit
         }
         if (khoaDaCai()) { bao(t("Gỡ Khoá trẻ em…", "Removing the Kids lock…")); runCatching { tatKhoa(go = true) } }
         oKenhDaCai().takeIf { it.isNotEmpty() }?.let { ds -> bao(t("Gỡ Kênh nhanh…", "Removing Quick channel…")); ds.forEach { runCatching { goKenh(it) } } }

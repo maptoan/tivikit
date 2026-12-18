@@ -22,5 +22,8 @@ jobs:
           java-version: "17"
           cache: gradle
 
+      - name: Test xác minh phát hành (T03)
+        run: python3 -m unittest discover -s scripts/tests
+
       - name: Unit test
         run: ./gradlew --console=plain :app:testReleaseUnitTest :khoa:testReleaseUnitTest :kenh:testO1ReleaseUnitTest :hengio:testReleaseUnitTest :cast:testReleaseUnitTest :mapvoice:testReleaseUnitTest :iptv:testReleaseUnitTest :teleremote:testReleaseUnitTest :go:testReleaseUnitTest :launcher:testReleaseUnitTest :trentv:testReleaseUnitTest

@@ -15,7 +15,7 @@ import vn.tivikit.dulieu.TrangThaiDocLai
 class KhoiPhucReadbackTest {
 
     private fun sl(
-        goiTruoc: List<String> = listOf("android", "com.stock.home", "com.tat.boi.app"),
+        goiTruoc: List<String> = listOf("android", "com.stock.home", "com.tat.boi.app", "com.co.truoc"),
     ) = BanSaoLuu(
         khoa = "tvA", ten = "TV", ip = "192.168.1.2", luc = 1L,
         daTatTruoc = emptySet(), homeTruoc = "com.stock.home/.MainActivity",
@@ -98,6 +98,15 @@ class KhoiPhucReadbackTest {
             DocLaiKhoiPhuc.goiDaBat("com.x", "package:android\npackage:com.x", "package:com.x"))
         assertEquals(TrangThaiDocLai.KHONG_RO,
             DocLaiKhoiPhuc.goiDaBat("com.x", "package:android\npackage:com.x", "Error"))
+        // Có mốc vẫn phải từ chối dòng sai, kể cả trong danh sách tắt.
+        assertEquals(TrangThaiDocLai.KHONG_RO,
+            DocLaiKhoiPhuc.goiDaVang("com.x", "package:android\nError: service dead"))
+        assertEquals(TrangThaiDocLai.KHONG_RO,
+            DocLaiKhoiPhuc.goiDaVang("com.x", "package:android\npackage:other"))
+        assertEquals(TrangThaiDocLai.KHONG_RO,
+            DocLaiKhoiPhuc.goiDaBat("com.x", "package:android\npackage:com.x", "package:com..x"))
+        assertEquals(TrangThaiDocLai.KHONG_RO,
+            DocLaiKhoiPhuc.goiDaVang("com..x", "package:android"))
         // Home: component ngắn/dài là một; resolver chung không phải bằng chứng.
         assertEquals(TrangThaiDocLai.KHOP,
             DocLaiKhoiPhuc.homeKhop("com.stock.home/.MainActivity", "com.stock.home/com.stock.home.MainActivity"))
@@ -138,6 +147,7 @@ class KhoiPhucReadbackTest {
         val (kq, chan) = chay(tv, sl(), goLauncher = false, phu = listOf("com.co.truoc"))
         assertEquals(listOf("com.co.truoc"), chan)
         assertTrue("com.co.truoc" in tv.cai)
+        assertFalse("pm uninstall com.co.truoc" in tv.lenhGhi)
         assertTrue(kq.daXacMinh) // phần trong phạm vi vẫn xác minh, phần chặn báo riêng ở caller
 
         val tv2 = FakeTv()
@@ -145,6 +155,7 @@ class KhoiPhucReadbackTest {
             phu = listOf("vn.tivikit.hengio"))
         assertEquals(listOf("vn.tivikit.hengio"), chan2)
         assertTrue("vn.tivikit.hengio" in tv2.cai)
+        assertFalse("pm uninstall vn.tivikit.hengio" in tv2.lenhGhi)
     }
 
     @Test fun saiTvKhongMotLenhGhi() {

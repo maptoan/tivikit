@@ -15,27 +15,34 @@ import java.security.MessageDigest
 object DocLaiKhoiPhuc {
     private val TEN_GOI = Regex("""^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$""")
 
-    /** Danh sách `pm list packages`: null nếu không chứng minh được đã đọc đúng danh sách (thiếu gói android). */
-    fun dsGoi(out: String): Set<String>? {
-        val ds = out.lines().mapNotNull { l ->
-            l.trim().removePrefix("package:").takeIf { it.isNotEmpty() && TEN_GOI.matches(it) && l.trim().startsWith("package:") }
-        }.toSet()
-        return ds.takeIf { "android" in it }
+    /** Chỉ danh sách đầy đủ có mốc android. Một dòng sai làm mất giá trị của cả lần đọc. */
+    private fun docDanhSach(out: String, dayDu: Boolean): Set<String>? {
+        val ds = mutableSetOf<String>()
+        for (dong in out.lineSequence()) {
+            if (dong.isBlank()) continue
+            if (!dong.startsWith("package:")) return null
+            val ten = dong.removePrefix("package:")
+            val laMoc = dayDu && ten == "android"
+            if (!laMoc && !TEN_GOI.matches(ten)) return null
+            ds += ten
+        }
+        return ds.takeIf { !dayDu || "android" in it }
     }
+
+    fun dsGoi(out: String): Set<String>? = docDanhSach(out, dayDu = true)
 
     /** Gói [pkg] đã bật cho user 0: có mặt trong danh sách đầy đủ và không nằm trong danh sách tắt. */
     fun goiDaBat(pkg: String, dsDayDu: String, dsTat: String): TrangThaiDocLai {
+        if (!TEN_GOI.matches(pkg)) return TrangThaiDocLai.KHONG_RO
         val dayDu = dsGoi(dsDayDu) ?: return TrangThaiDocLai.KHONG_RO
-        // Danh sách tắt rỗng hợp lệ (không gói nào tắt) nhưng output lỗi vẫn phải phân biệt:
-        // caller gộp marker android vào cùng lệnh; ở đây chỉ nhận dòng package: hợp lệ hoặc rỗng.
-        val tat = dsTat.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (tat.any { !it.startsWith("package:") }) return TrangThaiDocLai.KHONG_RO
-        val tatSet = tat.map { it.removePrefix("package:") }.toSet()
+        // Danh sách tắt rỗng hợp lệ khi không có gói nào bị tắt.
+        val tatSet = docDanhSach(dsTat, dayDu = false) ?: return TrangThaiDocLai.KHONG_RO
         return if (pkg in dayDu && pkg !in tatSet) TrangThaiDocLai.KHOP else TrangThaiDocLai.KHONG_KHOP
     }
 
     /** Gói [pkg] đã vắng hẳn (gỡ xong): chỉ tin khi danh sách đầy đủ đọc được. */
     fun goiDaVang(pkg: String, dsDayDu: String): TrangThaiDocLai {
+        if (!TEN_GOI.matches(pkg)) return TrangThaiDocLai.KHONG_RO
         val dayDu = dsGoi(dsDayDu) ?: return TrangThaiDocLai.KHONG_RO
         return if (pkg !in dayDu) TrangThaiDocLai.KHOP else TrangThaiDocLai.KHONG_KHOP
     }

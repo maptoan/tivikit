@@ -4,12 +4,12 @@
   python3 scripts/phat_hanh.py ban-moi va|tinh-nang|lon
       Tính số bản mới, ghi vào version.properties, in số bản ra.
   python3 scripts/phat_hanh.py dong-goi <bản> <file apk> [ghi chú] [ghi chú tiếng Anh]
-      Ghi vào dist/: TiviKit-<bản>.apk, TiviKit-<bản>.apk.sha256, cap-nhat.json (app đọc để tự cập nhật, CapNhat.kt;
+      Ghi vào dist/: MTVkit-<bản>.apk, MTVkit-<bản>.apk.sha256, cap-nhat.json (app đọc để tự cập nhật, CapNhat.kt;
       ghiChuEn cho app đang dùng tiếng Anh), nhat-ky.md (nội dung GitHub Release, hai thứ tiếng).
   python3 scripts/phat_hanh.py them-manifest <sha256-manifest>
       Ghi SHA-256 của manifest (scripts/xac_minh_phat_hanh.py manifest) vào cuối dist/nhat-ky.md.
       dong-goi cần env FINGERPRINT_KY = fingerprint signer thực tế đo từ APK (workflow lấy từ
-      xac_minh_phat_hanh.py signer); thiếu/sai định dạng là dừng trước khi ghi nhật ký.
+      xac_minh_phat_hanh.py signer); thiếu/sai định dạng/lệch pin policy là dừng trước khi ghi nhật ký.
 Mọi phát hành đều qua environment phat-hanh chờ chủ kho duyệt; không còn đường tự phát hành.
 
 Số bản lấy từ tag v<lớn>.<tính năng>.<vá> gần nhất: va tăng số cuối, tinh-nang tăng số giữa, lon tăng số đầu. Chưa có tag
@@ -28,9 +28,11 @@ import subprocess
 import sys
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Repo đích lấy từ policy nguồn duy nhất, không override qua env.
+# Repo đích + pin khoá ký lấy từ policy nguồn duy nhất, không override qua env.
 with open(os.path.join(GOC, "scripts", "chinh-sach-phat-hanh.json"), encoding="utf-8") as _f:
-    KHO = json.load(_f)["repository"]
+    _chinh_sach = json.load(_f)
+KHO = _chinh_sach["repository"]
+PIN_KY = _chinh_sach["signer_sha256"].strip().lower()
 FILE_BAN = os.path.join(GOC, "version.properties")
 RA = os.path.join(GOC, "dist")
 # Nhật ký trong app (banner, thông báo) chỉ chừng này dòng; đầy đủ ở GitHub Release.
@@ -139,6 +141,9 @@ def dong_goi(ban, apk, ghi_chu="", ghi_chu_en="", fingerprint=None):
     if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
         sys.exit("FINGERPRINT_KY thiếu/sai định dạng: cần fingerprint signer thực tế đo từ APK "
                  "(xac_minh_phat_hanh.py signer), không in hằng số vào nhật ký phát hành")
+    if fingerprint != PIN_KY:
+        sys.exit("FINGERPRINT_KY lệch pin khoá MTVkit cố định trong policy "
+                 "(scripts/chinh-sach-phat-hanh.json); dừng trước khi ghi nhật ký phát hành")
     tach(ban)
     os.makedirs(RA, exist_ok=True)
     ten = f"MTVkit-{ban}.apk"

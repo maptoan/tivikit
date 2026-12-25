@@ -134,6 +134,22 @@ class TestManifest(unittest.TestCase):
         _, loi_ds = self._chay(them={"la.apk": b"x"})
         self.assertTrue(any("la.apk" in l for l in loi_ds), loi_ds)
 
+    def test_asset_long_thu_muc_bi_chan(self):
+        _, loi_ds = self._chay(them={"sub/la.apk": b"x"})
+        self.assertTrue(any("lồng" in l and "sub/la.apk" in l for l in loi_ds), loi_ds)
+
+    def test_asset_trung_entry_bi_chan(self):
+        import warnings
+        with tempfile.TemporaryDirectory() as d:
+            apk = lam_apk_ngoai(d)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                with zipfile.ZipFile(apk, "a") as z:
+                    z.writestr("assets/cast.apk", b"ban-trung-khac")
+            _, loi_ds = x.tao_manifest(apk, ban="9.9.9", cs=cs_fixture(),
+                                       chay_ky=chay_ky_gia(), chay_badging=chay_badging_gia())
+            self.assertTrue(any("trùng" in l and "cast.apk" in l for l in loi_ds), loi_ds)
+
 
 class Test0A04UrlOta(unittest.TestCase):
     def _fixture(self, url):
@@ -195,6 +211,13 @@ class TestDraftDigest(unittest.TestCase):
         pj, d = self._fixture(bo_asset=True)
         self.assertEqual(1, x.kiem_draft(pj, "1.27.4", d))
 
+    def test_trung_ten_asset(self):
+        pj, d = self._fixture()
+        du_lieu = json.load(open(pj))
+        du_lieu["assets"].append(dict(du_lieu["assets"][0]))
+        json.dump(du_lieu, open(pj, "w"))
+        self.assertEqual(1, x.kiem_draft(pj, "1.27.4", d))
+
 
 def du_lieu_fixture():
     mau = [{"id": "mau-1", "ten": "TV Mau 1", "header": "TV Mau 1",
@@ -240,6 +263,14 @@ class TestInvariantDuLieu(unittest.TestCase):
         d = du_lieu_fixture()
         self.assertTrue(cm.kiem_bat_bien(d, cm.CO_DU_LIEU_TOI_DA + 1))
 
+    def test_bool_khong_thay_so(self):
+        d = du_lieu_fixture(); d["goi"]["com.example.a"]["c"] = True
+        self.assertTrue(cm.kiem_bat_bien(d))
+        d = du_lieu_fixture(); d["goi"]["com.example.a"]["giu"] = True
+        self.assertTrue(any("giu" in l for l in cm.kiem_bat_bien(d)))
+        d = du_lieu_fixture(); d["mau"][0]["phim"]["app_keys"] = [True]
+        self.assertTrue(any("phím" in l for l in cm.kiem_bat_bien(d)))
+
     def test_lam_sach_chu(self):
         self.assertEqual("TV Mau lienket code", cm.lam_sach_chu("TV\x00 Mau [lien](ket) `code`"))
         self.assertNotIn("\n", cm.lam_sach_chu("a\nb"))
@@ -256,6 +287,31 @@ class TestCongTinh(unittest.TestCase):
                 'signingConfig = signingConfigs.findByName("vgs") ?: signingConfigs.getByName("debug")\n')
             self.assertTrue(any("fallback" in l for l in x.kiem_tinh(d)))
 
+    def _workflow_fixture(self, noi_dung):
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, ".github", "workflows"))
+        open(os.path.join(d, ".github", "workflows", "fixture.yml"), "w",
+             encoding="utf-8").write(noi_dung)
+        return d
+
+    def test_secret_trong_khoi_run_nhieu_dong_bi_bat(self):
+        d = self._workflow_fixture(
+            "jobs:\n  a:\n    steps:\n      - run: |\n          echo ${{ secrets.FOO }}\n")
+        self.assertTrue(any("secret" in l for l in x.kiem_tinh(d)), x.kiem_tinh(d))
+
+    def test_mat_khau_dang_bang_bi_bat(self):
+        d = self._workflow_fixture(
+            "jobs:\n  a:\n    steps:\n      - run: apksigner sign --ks-pass=pass:matkhau app.apk\n")
+        self.assertTrue(any("mật khẩu" in l for l in x.kiem_tinh(d)), x.kiem_tinh(d))
+
+    def test_secret_qua_env_va_ks_pass_env_dat(self):
+        d = self._workflow_fixture(
+            "jobs:\n  a:\n    steps:\n"
+            "      - env:\n          MAT_KHAU: ${{ secrets.MAT_KHAU_KHO }}\n"
+            "        run: |\n"
+            "          apksigner sign --ks-pass env:MAT_KHAU --key-pass=env:MAT_KHAU app.apk\n")
+        self.assertEqual([], x.kiem_tinh(d))
+
 
 class TestPhatHanhNotes(unittest.TestCase):
     def test_fingerprint_thuc_va_manifest_sha(self):
@@ -265,15 +321,28 @@ class TestPhatHanhNotes(unittest.TestCase):
             ra_cu, nhat_ky_cu = ph.RA, ph.nhat_ky
             ph.RA, ph.nhat_ky = d, lambda: ([], [])
             try:
-                ph.dong_goi("9.9.9", apk, fingerprint="b" * 64)
+                ph.dong_goi("9.9.9", apk, fingerprint=PIN)
                 ph.them_manifest("c" * 64)
                 ph.them_manifest("c" * 64)  # idempotent
             finally:
                 ph.RA, ph.nhat_ky = ra_cu, nhat_ky_cu
             chu = open(os.path.join(d, "nhat-ky.md"), encoding="utf-8").read()
-            self.assertIn("`" + "b" * 64 + "`", chu)
+            self.assertIn("`" + PIN + "`", chu)
             self.assertEqual(1, chu.count("Manifest 17 APK"))
             self.assertIn("`" + "c" * 64 + "`", chu)
+
+    def test_fingerprint_lech_pin_dung_truoc_ghi(self):
+        with tempfile.TemporaryDirectory() as d:
+            apk = os.path.join(d, "app.apk")
+            open(apk, "wb").write(b"APK-GIA")
+            ra_cu, nhat_ky_cu = ph.RA, ph.nhat_ky
+            ph.RA, ph.nhat_ky = d, lambda: ([], [])
+            try:
+                with self.assertRaises(SystemExit):
+                    ph.dong_goi("9.9.9", apk, fingerprint="b" * 64)
+            finally:
+                ph.RA, ph.nhat_ky = ra_cu, nhat_ky_cu
+            self.assertFalse(os.path.exists(os.path.join(d, "nhat-ky.md")))
 
     def test_thieu_fingerprint_dung(self):
         with tempfile.TemporaryDirectory() as d:

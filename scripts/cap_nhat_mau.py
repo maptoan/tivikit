@@ -126,7 +126,8 @@ def kiem_bat_bien(d, co_byte=None):
                 if isinstance(v, bool):
                     continue
                 if not isinstance(v, list) or len(v) > 100 or \
-                        any(not isinstance(x, (str, int)) or (isinstance(x, str) and len(x) > 200) for x in v):
+                        any(isinstance(x, bool) or not isinstance(x, (str, int))
+                            or (isinstance(x, str) and len(x) > 200) for x in v):
                     loi_ds.append(f"{i}: giá trị phím {k} không hợp lệ")
     for p, v in goi.items():
         if not PKG_RE.match(p):
@@ -135,9 +136,10 @@ def kiem_bat_bien(d, co_byte=None):
         if not isinstance(v, dict) or not {"c"} <= set(v) <= {"c", "giu"}:
             loi_ds.append(f"bảng goi {p}: trường lạ/thiếu")
             continue
-        if v["c"] != dem_goi.get(p, 0):
+        if isinstance(v["c"], bool) or v["c"] != dem_goi.get(p, 0):
             loi_ds.append(f"bảng goi {p}: c={v['c']} != đếm thật {dem_goi.get(p, 0)}")
-        if "giu" in v and not (isinstance(v["giu"], int) and 0 <= v["giu"] <= len(mau)):
+        if "giu" in v and not (isinstance(v["giu"], int) and not isinstance(v["giu"], bool)
+                               and 0 <= v["giu"] <= len(mau)):
             loi_ds.append(f"bảng goi {p}: giu không hợp lệ")
     for p in dem_goi:
         if p not in goi:

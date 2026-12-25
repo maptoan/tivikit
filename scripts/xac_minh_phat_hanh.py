@@ -219,9 +219,16 @@ def tao_manifest(apk_ngoai, ban=None, cs=None, chay_ky=None, chay_badging=None):
             z = zipfile.ZipFile(apk_ngoai)
         except Exception as e:
             return manifest, loi_ds + [f"APK ngoài không phải zip đọc được: {e}"]
-        trong_zip = {n[len("assets/"):] for n in z.namelist()
-                     if n.startswith("assets/") and "/" not in n[len("assets/"):]
-                     and n.endswith((".apk", ".jar"))}
+        # Đếm entry thô: trùng tên asset hoặc APK/jar lồng thư mục con là fail
+        # (Android đọc bản nào khi trùng entry không xác định).
+        entry_asset = [n for n in z.namelist()
+                       if n.startswith("assets/") and n.endswith((".apk", ".jar"))]
+        for n in sorted({n for n in entry_asset if entry_asset.count(n) > 1}):
+            loi_ds.append(f"asset trùng entry trong APK ngoài: {n}")
+        for n in sorted({n for n in entry_asset if "/" in n[len("assets/"):]}):
+            loi_ds.append(f"asset APK/jar lồng thư mục trong APK ngoài: {n}")
+        trong_zip = {n[len("assets/"):] for n in entry_asset
+                     if "/" not in n[len("assets/"):]}
         ky_vong_ten = {m["ten"] for m in cs["apk_dong_bang"]} | {cs["tren_tv"]["ten"], cs["scrcpy"]["ten"]}
         for ten in sorted(ky_vong_ten - trong_zip):
             loi_ds.append(f"thiếu asset trong APK ngoài: assets/{ten}")
@@ -292,6 +299,10 @@ def kiem_draft(duong_assets_json, ban, thu_muc_dist, cs=None):
     except Exception as e:
         return loi(f"assets draft không đọc được: {e}")
     assets = du_lieu.get("assets", du_lieu) if isinstance(du_lieu, dict) else du_lieu
+    ten_ds = [a.get("name") for a in assets if isinstance(a, dict)]
+    trung = sorted({t for t in ten_ds if ten_ds.count(t) > 1}, key=str)
+    if trung:
+        return loi(f"draft có asset trùng tên: {trung}")
     thuc = {a.get("name"): a.get("digest") for a in assets if isinstance(a, dict)}
     ky_vong = [mau.format(ban=ban) for mau in cs["assets_release"]]
     if sorted(thuc) != sorted(ky_vong):
@@ -388,15 +399,26 @@ def kiem_tinh(goc=None):
     for duong in workflows:
         noi = doc(duong)
         ten = os.path.relpath(duong, goc)
+        # Khối run: (kể cả run: |/> nhiều dòng): mọi nội suy secrets. trong khối đều bị chặn,
+        # secret chỉ được vào qua env:. Khối kết thúc ở dòng không trống thụt lề <= khoá run:.
+        thut_run = None
         for dong in noi.splitlines():
             if "uses:" in dong:
                 m = re.search(r"uses:\s*(\S+)", dong)
                 ref = m.group(1) if m else ""
                 if not re.search(r"@[0-9a-f]{40}$", ref):
                     loi_ds.append(f"uses: chưa pin SHA 40 ký tự ở {ten}: {ref}")
-            if re.match(r"\s*-?\s*run:", dong) and "secrets." in dong:
-                loi_ds.append(f"nội suy secret trong run: ở {ten}")
-            if re.search(r"--(ks-pass|key-pass)\s+\"?pass:", dong) or re.search(r"-storepass\s+(?!:env|:file|:stdin)\S", dong):
+            m_run = re.match(r"(\s*(?:-\s+)?)run:\s*(.*)$", dong)
+            if thut_run is not None and dong.strip() and len(dong) - len(dong.lstrip()) <= thut_run:
+                thut_run = None
+            if m_run:
+                thut_run = len(m_run.group(1))
+                if "secrets." in m_run.group(2):
+                    loi_ds.append(f"nội suy secret trong run: ở {ten}")
+            elif thut_run is not None and "secrets." in dong:
+                loi_ds.append(f"nội suy secret trong khối run: ở {ten}: {dong.strip()[:60]}")
+            if re.search(r"--(ks-pass|key-pass)[\s=]+[\"']?pass:", dong) or \
+                    re.search(r"-storepass[\s=]+(?!:env\b|:file\b|:stdin\b)\S", dong):
                 loi_ds.append(f"mật khẩu trên dòng lệnh ở {ten}")
             if "secrets.PAT" in dong and "||" in dong:
                 loi_ds.append(f"fallback PAT còn ở {ten}")

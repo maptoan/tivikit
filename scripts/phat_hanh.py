@@ -4,11 +4,13 @@
   python3 scripts/phat_hanh.py ban-moi va|tinh-nang|lon
       Tính số bản mới, ghi vào version.properties, in số bản ra.
   python3 scripts/phat_hanh.py dong-goi <bản> <file apk> [ghi chú] [ghi chú tiếng Anh]
-      Ghi vào dist/: TiviKit-<bản>.apk, TiviKit-<bản>.apk.sha256, cap-nhat.json (app đọc để tự cập nhật, CapNhat.kt;
+      Ghi vào dist/: MTVkit-<bản>.apk, MTVkit-<bản>.apk.sha256, cap-nhat.json (app đọc để tự cập nhật, CapNhat.kt;
       ghiChuEn cho app đang dùng tiếng Anh), nhat-ky.md (nội dung GitHub Release, hai thứ tiếng).
-  python3 scripts/phat_hanh.py chi-du-lieu
-      Thoát 0 nếu từ tag trước, thứ vào APK chỉ đổi ở dữ liệu mẫu tivi (du-lieu.json và dòng số mẫu): bản tự phát hành
-      không cần duyệt được (môi trường phat-hanh-tu-dong). Có code đổi thì thoát 1, kèm danh sách file.
+  python3 scripts/phat_hanh.py them-manifest <sha256-manifest>
+      Ghi SHA-256 của manifest (scripts/xac_minh_phat_hanh.py manifest) vào cuối dist/nhat-ky.md.
+      dong-goi cần env FINGERPRINT_KY = fingerprint signer thực tế đo từ APK (workflow lấy từ
+      xac_minh_phat_hanh.py signer); thiếu/sai định dạng/lệch pin policy là dừng trước khi ghi nhật ký.
+Mọi phát hành đều qua environment phat-hanh chờ chủ kho duyệt; không còn đường tự phát hành.
 
 Số bản lấy từ tag v<lớn>.<tính năng>.<vá> gần nhất: va tăng số cuối, tinh-nang tăng số giữa, lon tăng số đầu. Chưa có tag
 thì dùng nguyên version.properties; ai tự sửa version.properties cao hơn tag thì dùng số đó. versionCode = lớn×10000 +
@@ -26,23 +28,15 @@ import subprocess
 import sys
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KHO = os.environ.get("GITHUB_REPOSITORY") or "maptoan/tivikit"
+# Repo đích + pin khoá ký lấy từ policy nguồn duy nhất, không override qua env.
+with open(os.path.join(GOC, "scripts", "chinh-sach-phat-hanh.json"), encoding="utf-8") as _f:
+    _chinh_sach = json.load(_f)
+KHO = _chinh_sach["repository"]
+PIN_KY = _chinh_sach["signer_sha256"].strip().lower()
 FILE_BAN = os.path.join(GOC, "version.properties")
 RA = os.path.join(GOC, "dist")
-# Chứng chỉ ký của TiviKit (README, Kiểm tra bản cài); workflow cũng chặn APK ký sai khoá.
-DAU_CHUNG_CHI = "d61202648ef473769fe6f976c611db69bb7770a1190c016f1a194d899b7a372b"
 # Nhật ký trong app (banner, thông báo) chỉ chừng này dòng; đầy đủ ở GitHub Release.
 DONG_TRONG_APP = 12
-# Tự phát hành không ai duyệt (26/10/2026) chỉ khi thứ vào APK không đổi ngoài dữ liệu mẫu tivi. Mấy file này không vào APK:
-# tài liệu (README, docs/), script phát hành / cập nhật mẫu, test của các module. Workflow thì tính (28/10/2026): nó quyết định
-# APK dựng và ký ra sao, đổi thì phải có người duyệt.
-NGOAI_APK = re.compile(r"^(\.github/FUNDING\.yml$|docs/|[^/]+\.md$|NOTICE$|LICENSE$|scripts/(phat_hanh|cap_nhat_mau)\.py$|[^/]+/src/test/)")
-DU_LIEU = "app/src/main/assets/du-lieu.json"
-# Hai file trong APK chỉ được đổi đúng dòng ghi số mẫu (scripts/cap_nhat_mau.py sửa).
-DONG_SO_MAU = {
-    "app/src/main/java/vn/tivikit/dulieu/DuLieu.kt": re.compile(r"\s*const val SO_MAU = \d+$"),
-    "app/src/main/assets/giay-phep.txt": re.compile(r"1\. CleanYourTV — danh sách \d+ mẫu tivi "),
-}
 
 
 def git(*ts):
@@ -133,26 +127,6 @@ def nhat_ky():
     return tach_nhat_ky(ban_ghi)
 
 
-def ngoai_du_lieu():
-    """File vào APK đã đổi từ tag trước mà không phải dữ liệu mẫu tivi; rỗng = tự phát hành được."""
-    tag = tag_truoc()
-    if tag is None:
-        return ["(chưa có bản phát hành nào)"]
-    con = []
-    # --no-renames: file chuyển từ trong APK ra ngoài (docs/…) hiện cả đường cũ, không lọt qua như một file tài liệu mới.
-    for f in git("diff", "--name-only", "--no-renames", f"{tag}..HEAD").stdout.splitlines():
-        f = f.strip()
-        if not f or f == DU_LIEU or NGOAI_APK.match(f):
-            continue
-        mau = DONG_SO_MAU.get(f)
-        if mau:
-            diff = git("diff", "--unified=0", f"{tag}..HEAD", "--", f).stdout.splitlines()
-            dong = [d[1:] for d in diff if d[:1] in "+-" and not d.startswith(("+++", "---"))]
-            if dong and all(mau.match(d) for d in dong):
-                continue
-        con.append(f)
-    return con
-
 
 def ghi_chu_app(ghi_chu, muc, xem_du):
     """Nhật ký trong app: ghi chú + một dòng mỗi mục, tối đa DONG_TRONG_APP dòng."""
@@ -162,7 +136,14 @@ def ghi_chu_app(ghi_chu, muc, xem_du):
     return "\n".join(dong)
 
 
-def dong_goi(ban, apk, ghi_chu="", ghi_chu_en=""):
+def dong_goi(ban, apk, ghi_chu="", ghi_chu_en="", fingerprint=None):
+    fingerprint = (fingerprint or os.environ.get("FINGERPRINT_KY", "")).strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+        sys.exit("FINGERPRINT_KY thiếu/sai định dạng: cần fingerprint signer thực tế đo từ APK "
+                 "(xac_minh_phat_hanh.py signer), không in hằng số vào nhật ký phát hành")
+    if fingerprint != PIN_KY:
+        sys.exit("FINGERPRINT_KY lệch pin khoá MTVkit cố định trong policy "
+                 "(scripts/chinh-sach-phat-hanh.json); dừng trước khi ghi nhật ký phát hành")
     tach(ban)
     os.makedirs(RA, exist_ok=True)
     ten = f"MTVkit-{ban}.apk"
@@ -209,10 +190,24 @@ def dong_goi(ban, apk, ghi_chu="", ghi_chu_en=""):
     md += [f"Install: download `{ten}` below to an Android phone (or TV) and open it. MTVkit updates itself automatically.",
            "",
            f"- SHA-256: `{sha}`",
-           f"- Chứng chỉ ký / Signing certificate (SHA-256): `{DAU_CHUNG_CHI}`"]
+           f"- Chứng chỉ ký / Signing certificate (SHA-256): `{fingerprint}`"]
     with open(os.path.join(RA, "nhat-ky.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(md) + "\n")
     print(f"{ten} {len(du_lieu)} byte, sha256 {sha}, {len(moi)} mục mới, {len(sua)} mục sửa lỗi")
+
+
+def them_manifest(sha_manifest):
+    sha_manifest = sha_manifest.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", sha_manifest):
+        sys.exit(f"SHA manifest không hợp lệ: {sha_manifest!r}")
+    duong = os.path.join(RA, "nhat-ky.md")
+    with open(duong, encoding="utf-8") as f:
+        chu = f.read()
+    dong = f"- Manifest 17 APK + tren-tv.jar (SHA-256): `{sha_manifest}`"
+    if dong in chu:
+        return
+    with open(duong, "w", encoding="utf-8", newline="\n") as f:
+        f.write(chu.rstrip("\n") + "\n" + dong + "\n")
 
 
 if __name__ == "__main__":
@@ -226,11 +221,7 @@ if __name__ == "__main__":
         print(b)
     elif lenh[0] == "dong-goi" and len(lenh) in (3, 4, 5):
         dong_goi(lenh[1], lenh[2], lenh[3] if len(lenh) >= 4 else "", lenh[4] if len(lenh) == 5 else "")
-    elif lenh[0] == "chi-du-lieu" and len(lenh) == 1:
-        con = ngoai_du_lieu()
-        if con:
-            print("Có thay đổi vào APK ngoài dữ liệu mẫu tivi, cần duyệt: " + ", ".join(con))
-            sys.exit(1)
-        print("Từ bản trước, thứ vào APK chỉ đổi ở dữ liệu mẫu tivi: tự phát hành được.")
+    elif lenh[0] == "them-manifest" and len(lenh) == 2:
+        them_manifest(lenh[1])
     else:
         sys.exit(__doc__)

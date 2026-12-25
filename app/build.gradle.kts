@@ -6,7 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Khoá ký nằm ngoài git (tv-sach.keystore + ky.properties). Thiếu thì bản release ký bằng khoá debug.
+// Khoá ký nằm ngoài git (tv-sach.keystore + ky.properties). Thiếu ky.properties thì đóng gói release bị chặn ở gốc (chỉ test/debug chạy được).
 val kyFile = rootProject.file("ky.properties")
 val ky = Properties().apply { if (kyFile.exists()) kyFile.inputStream().use { load(it) } }
 
@@ -63,7 +63,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("vgs") ?: signingConfigs.getByName("debug")
+            // Không fallback ký debug: thiếu ky.properties thì móc fail-fast ở build.gradle.kts gốc chặn đóng gói release.
+            if (kyFile.exists()) signingConfig = signingConfigs.getByName("vgs")
         }
     }
 

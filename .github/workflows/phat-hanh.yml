@@ -1,11 +1,14 @@
-# Phát hành TiviKit (26/10/2026): trên GitHub bấm Actions → Phát hành → Run workflow, hoặc
-#   gh workflow run phat-hanh.yml -f loai=va -f ghi_chu="…"
-# Tự tăng số bản (version.properties), chạy unit test, dựng app phụ + app và ký bằng khoá TiviKit (chặn nếu sai khoá),
-# viết nhật ký từ tiêu đề commit (scripts/phat_hanh.py), commit số bản + gắn tag, đăng GitHub Release kèm APK, .sha256 và
-# cap-nhat.json — app đọc cap-nhat.json để tự cập nhật (CapNhat.kt).
-# Khoá ký nằm trong secrets của môi trường "phat-hanh" (Settings → Environments), môi trường bắt chủ kho bấm duyệt.
-# tu_dong (workflow Cập nhật mẫu tivi đặt khi từ bản trước, thứ vào APK chỉ đổi ở dữ liệu mẫu tivi): chạy ở môi trường
-# "phat-hanh-tu-dong" không cần duyệt, và kiểm tra lại điều kiện đó trước khi đụng tới khoá ký.
+# Phát hành MTVkit: trên GitHub bấm Actions → Phát hành → Run workflow, hoặc
+#   gh workflow run phat-hanh.yml -f loai=va -f ghi_chu="…" [-f chi_thu=true]
+# Tự tăng số bản (version.properties, chỉ trong runner tới khi job công bố commit), chạy unit test,
+# dựng app phụ + app, ký bằng khoá MTVkit, verify manifest 17 APK + tren-tv.jar + SHA scrcpy theo
+# scripts/chinh-sach-phat-hanh.json (nguồn kỳ vọng duy nhất), viết nhật ký từ tiêu đề commit
+# (scripts/phat_hanh.py), rồi job công bố gắn tag + đăng GitHub Release kèm APK, .sha256, cap-nhat.json.
+# Khoá ký đọc qua environment "phat-hanh" (reviewer duyệt mới mở secret). Tới khi cắt chuyển xong
+# (xoá bản Repository Secrets sau dry-run chứng minh environment tự đứng), bản cấp repo còn tồn tại
+# song song; job ký chỉ đọc secret qua environment. Mọi phát hành đều chờ duyệt, không tự phát hành.
+# chi_thu=true: chạy nguyên job ký qua duyệt + verify manifest, KHÔNG tag/release/push version
+# (job công bố bị tắt). Quên bật chi_thu là phát hành thật — summary đầu job ghi rõ CHỈ THỬ/KHÔNG CHỈ THỬ.
 name: Phát hành
 
 on:
@@ -16,6 +19,10 @@ on:
         type: choice
         options: [va, tinh-nang, lon]
         default: va
+      chi_thu:
+        description: "CHỈ THỬ (dry-run): dựng + ký + verify manifest qua duyệt environment, KHÔNG tag/release/push. Tắt = phát hành thật."
+        type: boolean
+        default: false
       ghi_chu:
         description: "Ghi chú ở đầu nhật ký (không bắt buộc)"
         type: string
@@ -25,7 +32,7 @@ on:
         type: string
         required: false
 
-# T03: mặc định chỉ đọc; chỉ job công bố mới có quyền ghi, sau khi job ký qua environment duyệt.
+# Mặc định chỉ đọc; chỉ job công bố mới có quyền ghi, sau khi job ký qua environment duyệt.
 permissions:
   contents: read
 
@@ -37,37 +44,49 @@ jobs:
   dung-ky:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    # T03: secret khóa chỉ mở sau khi reviewer của environment phat-hanh duyệt (Settings → Environments).
+    # Secret khoá chỉ mở sau khi reviewer của environment phat-hanh duyệt (Settings → Environments).
     environment: phat-hanh
     permissions:
       contents: read
     outputs:
       ban: ${{ steps.ban.outputs.ban }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Chế độ chạy
+        env:
+          CHI_THU: ${{ inputs.chi_thu }}
+        run: |
+          if [ "$CHI_THU" = "true" ]; then
+            echo "## CHỈ THỬ (dry-run) — không tag, không release, không push version" >> "$GITHUB_STEP_SUMMARY"
+            echo "CHỈ THỬ (dry-run)"
+          else
+            echo "## KHÔNG CHỈ THỬ — phát hành thật sau khi verify đạt" >> "$GITHUB_STEP_SUMMARY"
+            echo "KHÔNG CHỈ THỬ — phát hành thật"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Chỉ repo chính thức, nhánh main
+      - name: Chỉ repo chính thức, nhánh main (theo policy)
         run: python3 scripts/xac_minh_phat_hanh.py moi-truong
 
-      - uses: actions/setup-java@v5
+      # Không cache gradle ở job ký: tránh dùng chung cache với lượt chạy không tin cậy.
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
 
-      - name: Khoá ký
+      - name: Khoá ký (kiểm keystore/alias/fingerprint trước khi dựng app phụ)
         env:
           KHOA: ${{ secrets.KHOA_KY_BASE64 }}
           MAT_KHAU_KHO: ${{ secrets.MAT_KHAU_KHO }}
           TEN_KHOA: ${{ secrets.TEN_KHOA }}
           MAT_KHAU_KHOA: ${{ secrets.MAT_KHAU_KHOA }}
         run: |
-          # T03: thiếu secret khóa cố định là dừng, không tạo keystore tạm cho kênh chính thức.
+          # Thiếu secret khoá cố định là dừng, không tạo keystore tạm cho kênh chính thức.
           if [ -z "$KHOA" ] || [ -z "$MAT_KHAU_KHO" ] || [ -z "$TEN_KHOA" ] || [ -z "$MAT_KHAU_KHOA" ]; then
-            echo "::error::Thiếu secret khóa ký trong environment phat-hanh; dừng phát hành chính thức."
+            echo "::error::Thiếu secret khoá ký trong environment phat-hanh; dừng phát hành chính thức."
             exit 1
           fi
           echo "$KHOA" | base64 -d > "$RUNNER_TEMP/tivikit.jks"
@@ -75,6 +94,7 @@ jobs:
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$RUNNER_TEMP/tivikit.jks" "$MAT_KHAU_KHO" "$TEN_KHOA" "$MAT_KHAU_KHOA" > ky.properties
           chmod 600 ky.properties
+          python3 scripts/xac_minh_phat_hanh.py khoa-ky
 
       - name: Số bản mới
         id: ban
@@ -95,36 +115,51 @@ jobs:
           scripts/dung-tivikit-launcher.sh
           scripts/dung-tren-tv.sh
 
-      - name: Ký lại Home sạch đi kèm theo khoá MTVkit
+      - name: Ký lại Home sạch đi kèm theo khoá MTVkit (mật khẩu qua env, không dòng lệnh)
+        env:
+          MAT_KHAU_KHO: ${{ secrets.MAT_KHAU_KHO }}
+          TEN_KHOA: ${{ secrets.TEN_KHOA }}
+          MAT_KHAU_KHOA: ${{ secrets.MAT_KHAU_KHOA }}
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          doc() { sed -n "s/^$1=//p" ky.properties | tr -d '\r'; }
           for f in app/src/main/assets/tvhome.apk app/src/main/assets/tvhome-xiaomi.apk; do
-            if ! "$APKSIGNER" verify --print-certs "$f" 2>/dev/null | grep -q "SHA-256 digest: d61202648ef473769fe6f976c611db69bb7770a1190c016f1a194d899b7a372b"; then
-              "$APKSIGNER" sign --ks "$(doc storeFile)" --ks-pass "pass:$(doc storePassword)" \
-                --ks-key-alias "$(doc keyAlias)" --key-pass "pass:$(doc keyPassword)" "$f"
+            "$APKSIGNER" verify --print-certs "$f" > "$RUNNER_TEMP/ky-home.txt" 2>/dev/null || true
+            if python3 scripts/xac_minh_phat_hanh.py signer "$RUNNER_TEMP/ky-home.txt" > /dev/null 2>&1; then
+              echo "$f đã ký đúng pin, giữ nguyên"
+            else
+              "$APKSIGNER" sign --ks "$RUNNER_TEMP/tivikit.jks" --ks-pass env:MAT_KHAU_KHO \
+                --ks-key-alias "$TEN_KHOA" --key-pass env:MAT_KHAU_KHOA "$f"
             fi
+            "$APKSIGNER" verify --print-certs "$f" > "$RUNNER_TEMP/ky-home.txt"
+            python3 scripts/xac_minh_phat_hanh.py signer "$RUNNER_TEMP/ky-home.txt"
           done
 
       - name: Unit test và dựng app
         run: ./gradlew --console=plain :app:testReleaseUnitTest :app:assembleRelease
 
-      - name: Kiểm tra chữ ký (đúng một signer khớp pin)
+      - name: Kiểm chữ ký app chính (fingerprint thực tế vào nhật ký)
+        id: ky-app
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/ky.txt"
-          python3 scripts/xac_minh_phat_hanh.py signer "$RUNNER_TEMP/ky.txt"
-          for f in app/src/main/assets/tvhome.apk app/src/main/assets/tvhome-xiaomi.apk; do
-            "$APKSIGNER" verify --print-certs "$f" > "$RUNNER_TEMP/ky-home.txt"
-            python3 scripts/xac_minh_phat_hanh.py signer "$RUNNER_TEMP/ky-home.txt"
-          done
+          echo "fingerprint=$(python3 scripts/xac_minh_phat_hanh.py signer "$RUNNER_TEMP/ky.txt")" >> "$GITHUB_OUTPUT"
 
       - name: Đóng gói
         env:
           BAN: ${{ steps.ban.outputs.ban }}
           GHI_CHU: ${{ inputs.ghi_chu }}
           GHI_CHU_EN: ${{ inputs.ghi_chu_en }}
+          FINGERPRINT_KY: ${{ steps.ky-app.outputs.fingerprint }}
         run: python3 scripts/phat_hanh.py dong-goi "$BAN" app/build/outputs/apk/release/app-release.apk "$GHI_CHU" "$GHI_CHU_EN"
+
+      - name: Verify manifest 17 APK + tren-tv.jar + scrcpy từ APK ngoài trong dist
+        env:
+          BAN: ${{ steps.ban.outputs.ban }}
+        run: |
+          SHA_MANIFEST=$(python3 scripts/xac_minh_phat_hanh.py manifest "dist/MTVkit-$BAN.apk" --ban "$BAN" --ra dist/manifest.json)
+          python3 scripts/phat_hanh.py them-manifest "$SHA_MANIFEST"
+          echo "Manifest SHA-256: $SHA_MANIFEST" >> "$GITHUB_STEP_SUMMARY"
+          cat dist/manifest.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Kiểm cap-nhat.json khớp APK
         env:
@@ -135,8 +170,8 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/tivikit.jks" ky.properties
 
-      - name: Lưu trữ APK (GitHub Artifacts)
-        uses: actions/upload-artifact@v4
+      - name: Lưu trữ APK + manifest (GitHub Artifacts, không phải asset release)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: MTVkit-${{ steps.ban.outputs.ban }}-APK
           path: |
@@ -145,6 +180,8 @@ jobs:
           if-no-files-found: error
 
   cong-bo:
+    # Dry-run chi_thu không vào job này: không tag/release/push version.
+    if: inputs.chi_thu != true
     needs: dung-ky
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -153,15 +190,19 @@ jobs:
     env:
       BAN: ${{ needs.dung-ky.outputs.ban }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: MTVkit-${{ needs.dung-ky.outputs.ban }}-APK
-      - name: Kiểm lại cap-nhat.json trước công bố
-        run: python3 scripts/xac_minh_phat_hanh.py cap-nhat dist/cap-nhat.json "$BAN" "dist/MTVkit-$BAN.apk"
-      - name: Gắn tag, tạo draft, đọc lại đúng 3 asset rồi mới publish
+      - name: Kiểm lại cap-nhat.json + manifest trước công bố
+        run: |
+          python3 scripts/xac_minh_phat_hanh.py cap-nhat dist/cap-nhat.json "$BAN" "dist/MTVkit-$BAN.apk"
+          SHA_MANIFEST=$(python3 scripts/xac_minh_phat_hanh.py manifest "dist/MTVkit-$BAN.apk" --ban "$BAN" --ra "$RUNNER_TEMP/manifest-kiem.json")
+          cmp dist/manifest.json "$RUNNER_TEMP/manifest-kiem.json"
+          echo "Manifest khớp lại trước công bố: $SHA_MANIFEST"
+      - name: Gắn tag, tạo draft, đọc lại tên + digest từng asset rồi mới publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -177,13 +218,13 @@ jobs:
             git tag "v$BAN"
           fi
           git push origin "HEAD:$GITHUB_REF_NAME" "v$BAN"
-          # Draft trước, đọc lại asset, rồi mới publish; lỗi ở bất kỳ bước nào đều đỏ, không nuốt.
+          # Draft trước, đọc lại tên + digest từng asset theo policy, rồi mới publish; lỗi đều đỏ, không nuốt.
           if gh release view "v$BAN" >/dev/null 2>&1; then
             echo "::error::Release v$BAN đã tồn tại; kiểm tra tay theo release ID, không ghi đè."
             exit 1
           fi
           gh release create "v$BAN" "dist/MTVkit-$BAN.apk" "dist/MTVkit-$BAN.apk.sha256" dist/cap-nhat.json \
             --draft --title "MTVkit $BAN" --notes-file dist/nhat-ky.md
-          SO_ASSET=$(gh release view "v$BAN" --json assets --jq '.assets | length')
-          [ "$SO_ASSET" = "3" ] || { echo "::error::Draft v$BAN có $SO_ASSET asset, cần đúng 3"; exit 1; }
+          gh release view "v$BAN" --json assets > "$RUNNER_TEMP/draft-assets.json"
+          python3 scripts/xac_minh_phat_hanh.py draft "$RUNNER_TEMP/draft-assets.json" "$BAN" dist
           gh release edit "v$BAN" --draft=false --latest

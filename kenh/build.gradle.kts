@@ -49,7 +49,8 @@ android {
             vcsInfo.include = false
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.findByName("vgs") ?: signingConfigs.getByName("debug")
+            // Không fallback ký debug: thiếu ky.properties thì móc fail-fast ở build.gradle.kts gốc chặn đóng gói release.
+            if (kyFile.exists()) signingConfig = signingConfigs.getByName("vgs")
         }
     }
     compileOptions {

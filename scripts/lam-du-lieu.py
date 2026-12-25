@@ -12,6 +12,10 @@ import os
 import re
 import sys
 
+# Trần file upstream đọc vào (Đợt 1 khép G1): file phình bất thường là dừng nêu tên, không nuốt vào dữ liệu.
+CO_DEBLOAT_TOI_DA = 2_000_000
+CO_CONFIG_TOI_DA = 256_000
+SO_THU_MUC_TOI_DA = 2000
 PKG_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$')
 TOKEN_PKG = re.compile(r'\b[a-z][a-z0-9_]*(?:\.[A-Za-z0-9_]+){2,}\b')
 PHIM = ('app_keys', 'settings_key_keycodes', 'settings_key_scancodes', 'key_filter', 'handle_view_inputs')
@@ -20,6 +24,8 @@ KEEP_WORDS = re.compile(r"\b(keep|kept|must stay|must remain|stays? enabled|do n
 
 
 def parse(path):
+    if os.path.getsize(path) > CO_DEBLOAT_TOI_DA:
+        sys.exit(f'{path}: debloat.txt vượt trần {CO_DEBLOAT_TOI_DA} byte; dừng')
     raw = open(path, encoding='utf-8-sig', errors='replace').read().replace('\r', '')
     lines = raw.split('\n')
     header, i = [], 0
@@ -52,7 +58,10 @@ def main():
     src, out = sys.argv[1], sys.argv[2]
     ex_dir = os.path.join(src, 'examples')
     models, count, kept = [], {}, {}
-    for name in sorted(os.listdir(ex_dir)):
+    ten_thu_muc = sorted(os.listdir(ex_dir))
+    if len(ten_thu_muc) > SO_THU_MUC_TOI_DA:
+        sys.exit(f'{ex_dir}: {len(ten_thu_muc)} thư mục mẫu vượt trần {SO_THU_MUC_TOI_DA}; dừng')
+    for name in ten_thu_muc:
         f = os.path.join(ex_dir, name, 'debloat.txt')
         if not os.path.isfile(f):
             continue
@@ -79,6 +88,8 @@ def main():
         # Phím remote của mẫu (config.json cạnh debloat.txt): nút app / Cài đặt trên remote, chỉ chạy khi có
         # HomeKeyService. TCL tắt launcherx là nút YouTube, Netflix… chết (24/10/2026, góp ý TCL G09).
         cfg = os.path.join(ex_dir, name, 'config.json')
+        if os.path.isfile(cfg) and os.path.getsize(cfg) > CO_CONFIG_TOI_DA:
+            sys.exit(f'{cfg}: config.json vượt trần {CO_CONFIG_TOI_DA} byte; dừng')
         if os.path.isfile(cfg):
             try:
                 j = json.load(open(cfg, encoding='utf-8-sig'))

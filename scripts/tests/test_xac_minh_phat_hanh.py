@@ -9,11 +9,11 @@ class TestMoiTruong(unittest.TestCase):
 
 class TestSigner(unittest.TestCase):
     def test_dung_mot_pin(self):
-        self.assertEqual(0, x.kiem_signer(f"Signer #1 certificate SHA-256 digest: {x.PIN}"))
+        self.assertEqual(0, x.kiem_signer(f"Signer #1 certificate SHA-256 digest: {x.doc_chinh_sach()["signer_sha256"]}"))
     def test_sai_khoa(self):
         self.assertEqual(1, x.kiem_signer("Signer #1 certificate SHA-256 digest: " + "a"*64))
     def test_hai_signer_co_pin(self):
-        out = f"Signer #1 certificate SHA-256 digest: {x.PIN}\nSigner #2 certificate SHA-256 digest: {'b'*64}"
+        out = f"Signer #1 certificate SHA-256 digest: {x.doc_chinh_sach()["signer_sha256"]}\nSigner #2 certificate SHA-256 digest: {'b'*64}"
         self.assertEqual(1, x.kiem_signer(out))
     def test_khong_signer(self): self.assertEqual(1, x.kiem_signer(""))
 

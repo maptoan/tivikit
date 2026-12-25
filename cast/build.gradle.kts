@@ -40,7 +40,8 @@ android {
             vcsInfo.include = false
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.findByName("vgs") ?: signingConfigs.getByName("debug")
+            // Không fallback ký debug: thiếu ky.properties thì móc fail-fast ở build.gradle.kts gốc chặn đóng gói release.
+            if (kyFile.exists()) signingConfig = signingConfigs.getByName("vgs")
         }
     }
     // Màn trên tivi (28/10/2026): mã TV, điện thoại đã cast, hỏi khách — Compose như TiviKit Launcher.

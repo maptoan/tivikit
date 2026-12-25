@@ -1,0 +1,7 @@
+# Đợt 1 khép G1: chủ kho duyệt thay đổi workflow + script phát hành + khối ký.
+# CODEOWNERS chỉ có hiệu lực bắt buộc khi branch protection bật "Require review from Code Owners"
+# (protection chưa bật trong đợt này — cổng riêng sau diễn tập sandbox).
+/.github/workflows/ @maptoan
+/scripts/ @maptoan
+/build.gradle.kts @maptoan
+/**/build.gradle.kts @maptoan

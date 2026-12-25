@@ -1,10 +1,13 @@
-# Cập nhật mẫu tivi (26/10/2026): mỗi thứ Hai 08:00 giờ Việt Nam (hoặc bấm Run workflow) dựng lại danh sách tivi từ
-# CleanYourTV mới nhất (scripts/cap_nhat_mau.py). Có thay đổi thì chạy unit test (kể cả chốt chặn chạy qua mọi mẫu):
-#  - qua: commit lên main rồi gọi workflow Phát hành (bản vá). Từ bản trước mà thứ vào APK chỉ đổi ở dữ liệu mẫu tivi thì
-#    tự phát hành không ai duyệt (môi trường phat-hanh-tu-dong); còn code chưa phát hành thì chờ chủ kho duyệt;
-#  - không qua, hoặc bỏ quá nhiều mẫu một lần: đẩy nhánh mau-tivi/cap-nhat, mở pull request để xem (kho chưa cho Actions
-#    tạo pull request thì mở issue trỏ tới nhánh), không phát hành, lần chạy báo lỗi.
-# Cuối mỗi lần chạy: kho 45 ngày chưa có commit thì tạo một commit nhỏ để GitHub không tắt lịch (bước Giữ lịch chạy).
+# Cập nhật mẫu tivi: mỗi thứ Hai 08:00 giờ Việt Nam (hoặc bấm Run workflow) dựng lại danh sách tivi
+# từ CleanYourTV HEAD (scripts/cap_nhat_mau.py, invariant trước khi ghi). Dữ liệu đổi thì bot mở MỘT
+# pull request chứa cả ghim upstream (scripts/upstream-cleanyourtv-commit.txt) + dữ liệu + tóm tắt
+# thêm/bỏ/đổi; không commit thẳng main, không dispatch phát hành, không tự merge. Chủ kho merge PR
+# rồi dispatch Phát hành tay (chờ duyệt environment phat-hanh). Không đổi dữ liệu: log doi=0, không PR.
+# Token: github.token cho mọi thao tác (push nhánh bot, tạo/cập nhật PR, dispatch kiem-tra tường minh
+# lên nhánh bot vì push bằng GITHUB_TOKEN không kích workflow push, issue báo lỗi). Không PAT.
+# Quyền: contents:write (push nhánh bot + commit giữ lịch), pull-requests:write (PR bot),
+# issues:write (báo lỗi khi kho chưa cho Actions tạo PR), actions:write (chỉ dispatch kiem-tra).
+# Cuối mỗi lần chạy: kho 45 ngày chưa có commit thì tạo một commit nhỏ để GitHub không tắt lịch.
 name: Cập nhật mẫu tivi
 
 on:
@@ -27,72 +30,91 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
           cache: gradle
 
-      - name: Lấy CleanYourTV mới nhất
-        run: git clone -q --depth 1 https://github.com/Gathin23/cleanyourtv "$RUNNER_TEMP/cleanyourtv"
+      - name: Lấy CleanYourTV HEAD và ghi commit chính xác
+        id: upstream
+        run: |
+          git clone -q --depth 1 https://github.com/Gathin23/cleanyourtv "$RUNNER_TEMP/cleanyourtv"
+          COMMIT=$(git -C "$RUNNER_TEMP/cleanyourtv" rev-parse HEAD)
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+          echo "CleanYourTV HEAD: $COMMIT"
 
-      - name: Dựng lại danh sách tivi
+      - name: Dựng lại danh sách tivi (invariant trước khi ghi)
         id: mau
-        run: python3 scripts/cap_nhat_mau.py "$RUNNER_TEMP/cleanyourtv" >> "$GITHUB_OUTPUT"
+        env:
+          COMMIT_UPSTREAM: ${{ steps.upstream.outputs.commit }}
+        run: python3 scripts/cap_nhat_mau.py "$RUNNER_TEMP/cleanyourtv" "$COMMIT_UPSTREAM" >> "$GITHUB_OUTPUT"
 
-      - name: Unit test
+      - name: Không đổi dữ liệu
+        if: steps.mau.outputs.doi == '0'
+        env:
+          COMMIT_UPSTREAM: ${{ steps.upstream.outputs.commit }}
+        run: |
+          echo "doi=0 — dữ liệu không đổi, không tạo PR. Upstream HEAD $COMMIT_UPSTREAM; ghim trong repo: $(cat scripts/upstream-cleanyourtv-commit.txt)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Unit test app (chốt chặn chạy qua mọi mẫu)
         id: test
         if: steps.mau.outputs.doi == '1'
         continue-on-error: true
         run: ./gradlew --console=plain :app:testReleaseUnitTest
 
-      - name: "Ổn: commit và phát hành"
-        if: steps.mau.outputs.doi == '1' && steps.test.outcome == 'success' && steps.mau.outputs.chan == ''
-        env:
-          GH_TOKEN: ${{ secrets.PAT_WORKFLOW || github.token }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/assets/du-lieu.json app/src/main/java/vn/tivikit/dulieu/DuLieu.kt app/src/main/assets/giay-phep.txt README.md
-          git commit -q -F dist/mau-commit.txt
-          git push -q origin "HEAD:$GITHUB_REF_NAME"
-          # T03: lịch mẫu không tự ký/phát hành; chỉ gọi workflow phát hành chờ duyệt environment.
-          gh workflow run phat-hanh.yml --ref "$GITHUB_REF_NAME" -f loai=va \
-            -f ghi_chu="$(cat dist/mau-ghi-chu.txt)" -f ghi_chu_en="$(cat dist/mau-ghi-chu-en.txt)"
-          CACH="chờ duyệt phát hành"
-          echo "$(head -n 1 dist/mau-commit.txt) — $CACH" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: "Chưa ổn: mở pull request"
-        if: steps.mau.outputs.doi == '1' && (steps.test.outcome != 'success' || steps.mau.outputs.chan != '')
+      - name: Mở/cập nhật một PR ghim + dữ liệu (không merge, không phát hành)
+        if: steps.mau.outputs.doi == '1'
         env:
           GH_TOKEN: ${{ github.token }}
           CHAN: ${{ steps.mau.outputs.chan }}
+          TEST_OUTCOME: ${{ steps.test.outcome }}
+          COMMIT_UPSTREAM: ${{ steps.upstream.outputs.commit }}
         run: |
+          set -euo pipefail
+          # Verify dữ liệu sinh từ đúng commit đã ghi trong file ghim của cùng run.
+          GHIM=$(cat scripts/upstream-cleanyourtv-commit.txt)
+          [ "$GHIM" = "$COMMIT_UPSTREAM" ] || { echo "::error::Ghim $GHIM lệch upstream HEAD $COMMIT_UPSTREAM"; exit 1; }
           NHANH=mau-tivi/cap-nhat
           LAN_CHAY="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q -B "$NHANH"
-          git add app/src/main/assets/du-lieu.json app/src/main/java/vn/tivikit/dulieu/DuLieu.kt app/src/main/assets/giay-phep.txt README.md
+          git add app/src/main/assets/du-lieu.json app/src/main/java/vn/tivikit/dulieu/DuLieu.kt \
+            app/src/main/assets/giay-phep.txt README.md scripts/upstream-cleanyourtv-commit.txt
           git commit -q -F dist/mau-commit.txt
           git push -q -f origin "$NHANH"
-          BAO="Danh sách tivi mới từ CleanYourTV chưa phát hành: ${CHAN:-unit test không qua}. Nhánh: $NHANH. Log: $LAN_CHAY"
-          if [ "$(gh pr view "$NHANH" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
-            gh pr comment "$NHANH" --body "$BAO"
-          elif ! gh pr create --head "$NHANH" --base "$GITHUB_REF_NAME" --title "$(head -n 1 dist/mau-commit.txt)" --body "$BAO"; then
+          {
+            cat dist/mau-pr.md
+            echo
+            echo "- Unit test app trong run bot: $TEST_OUTCOME"
+            echo "- Log run bot: $LAN_CHAY"
+            if [ -n "$CHAN" ]; then echo "- CẢNH BÁO chan: $CHAN"; fi
+          } > "$RUNNER_TEMP/mau-pr-body.md"
+          TIEU_DE=$(head -n 1 dist/mau-commit.txt)
+          if [ "$(gh pr view "$NHANH" --json state --jq .state 2>/dev/null || true)" = "OPEN" ]; then
+            gh pr edit "$NHANH" --title "$TIEU_DE" --body-file "$RUNNER_TEMP/mau-pr-body.md"
+          elif ! gh pr create --head "$NHANH" --base "$GITHUB_REF_NAME" --title "$TIEU_DE" --body-file "$RUNNER_TEMP/mau-pr-body.md"; then
             # Settings → Actions → General chưa bật "Allow GitHub Actions to create and approve pull requests".
-            gh issue create --title "Cập nhật mẫu tivi chưa phát hành: $(head -n 1 dist/mau-commit.txt)" --body "$BAO"
+            gh issue create --title "Cập nhật mẫu tivi chờ PR: $TIEU_DE" \
+              --body "Bot đã đẩy nhánh $NHANH (ghim + dữ liệu) nhưng kho chưa cho Actions tạo PR. Log: $LAN_CHAY"
+            echo "::error::Không tạo được PR bot; đã mở issue báo lỗi."
+            exit 1
           fi
-          echo "::error::$BAO"
-          exit 1
+          # Kích required check tường minh: push bằng GITHUB_TOKEN không kích workflow push/pull_request.
+          gh workflow run kiem-tra.yml --ref "$NHANH"
+          echo "$TIEU_DE — đã mở/cập nhật PR bot, chờ chủ kho xem/merge rồi dispatch Phát hành tay." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$TEST_OUTCOME" != "success" ] || [ -n "$CHAN" ]; then
+            echo "::error::PR bot đã mở để xem nhưng chưa ổn: test=$TEST_OUTCOME chan=$CHAN"
+            exit 1
+          fi
 
-      # GitHub tắt workflow chạy theo lịch khi kho công khai 60 ngày không có hoạt động. Kho 45 ngày chưa có commit nào
-      # (CleanYourTV ít đổi) thì ghi ngày vào .github/giu-lich.txt để có một commit; phat_hanh.py chi-du-lieu bỏ qua
-      # .github/ nên không chặn bản tự phát hành. Chạy cả khi các bước trên lỗi.
+      # GitHub tắt workflow chạy theo lịch khi kho công khai 60 ngày không có hoạt động. Kho 45 ngày chưa
+      # có commit nào thì ghi ngày vào .github/giu-lich.txt để có một commit. Chạy cả khi bước trên lỗi.
       - name: Giữ lịch chạy
         if: always()
         run: |

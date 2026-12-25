@@ -1,7 +1,9 @@
 """Test tầng A Đợt 1 khép G1: manifest/invariant/0A-04 sai host/bảng kỳ vọng độc lập/draft/cổng tĩnh.
 Fixture apksigner/aapt2 giả + zip giả, không khoá thật, không mạng."""
+import contextlib
 import copy
 import hashlib
+import io
 import importlib.util
 import json
 import os
@@ -395,6 +397,34 @@ class TestKhoaKyVaBangChung(unittest.TestCase):
         self.assertNotIn('"--body"', chu)
         self.assertIn('"--env"', chu)
         self.assertIn("dau_vao=gia_tri", chu)
+
+
+class TestChanDoanManifest(unittest.TestCase):
+    """Lỗi verify phải hiện trong log: workflow bắt stdout bằng command
+    substitution (SHA_MANIFEST=$(... manifest ...)) nên ::error:: in ra
+    stdout bị nuốt vào biến. Lỗi thuộc stderr, stdout chỉ còn SHA."""
+
+    def _chay_main(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            ma = x.main(argv)
+        return ma, out.getvalue(), err.getvalue()
+
+    def test_manifest_fail_loi_ra_stderr_stdout_rong(self):
+        ma, out, err = self._chay_main(
+            ["xac_minh", "manifest", "/khong-ton-tai/MTVkit-9.9.9.apk",
+             "--ban", "9.9.9"])
+        self.assertEqual(1, ma)
+        self.assertEqual("", out)
+        self.assertIn("::error::", err)
+        self.assertIn("MTVkit-9.9.9.apk", err)
+
+    def test_tham_so_manifest_sai_loi_ra_stderr(self):
+        ma, out, err = self._chay_main(
+            ["xac_minh", "manifest", "a.apk", "--la"])
+        self.assertEqual(1, ma)
+        self.assertEqual("", out)
+        self.assertIn("::error::", err)
 
 
 if __name__ == "__main__":

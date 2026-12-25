@@ -41,7 +41,9 @@ def doc_chinh_sach():
 
 
 def loi(msg):
-    print(f"::error::{msg}")
+    # stderr: stdout là hợp đồng máy đọc (SHA manifest/fingerprint) bị command
+    # substitution trong workflow nuốt — lỗi in stdout sẽ mất khỏi log.
+    print(f"::error::{msg}", file=sys.stderr)
     return 1
 
 
@@ -455,7 +457,7 @@ def main(argv):
         manifest, loi_ds = tao_manifest(argv[2], ban=ban)
         if loi_ds:
             for l in loi_ds:
-                print(f"::error::{l}")
+                print(f"::error::{l}", file=sys.stderr)
             return 1
         chu = json.dumps(manifest, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
         if ra:
@@ -466,7 +468,7 @@ def main(argv):
     if len(argv) >= 2 and argv[1] == "asset-repo":
         loi_ds = kiem_asset_repo()
         for l in loi_ds:
-            print(f"::error::{l}")
+            print(f"::error::{l}", file=sys.stderr)
         if not loi_ds:
             print("asset repo khớp bảng đóng băng khoá cũ + SHA scrcpy")
         return 1 if loi_ds else 0
@@ -477,7 +479,7 @@ def main(argv):
     if len(argv) >= 2 and argv[1] == "tinh":
         loi_ds = kiem_tinh()
         for l in loi_ds:
-            print(f"::error::{l}")
+            print(f"::error::{l}", file=sys.stderr)
         if not loi_ds:
             print("cổng tĩnh đạt: fallback debug/uses chưa pin/tự phát hành cũ/secret trong run/mật khẩu dòng lệnh = 0")
         return 1 if loi_ds else 0

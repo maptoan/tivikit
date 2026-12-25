@@ -1,1 +1,130 @@
-{"assets":["apk","sha256","cap-nhat.json"],"environment":"phat-hanh","package":"vn.tivikit","ref":"refs/heads/main","repository":"maptoan/tivikit","signer_sha256":"d61202648ef473769fe6f976c611db69bb7770a1190c016f1a194d899b7a372b"}
+{
+ "repository": "maptoan/tivikit",
+ "ref": "refs/heads/main",
+ "environment": "phat-hanh",
+ "package": "vn.tivikit",
+ "signer_sha256": "d61202648ef473769fe6f976c611db69bb7770a1190c016f1a194d899b7a372b",
+ "assets_release": [
+  "MTVkit-{ban}.apk",
+  "MTVkit-{ban}.apk.sha256",
+  "cap-nhat.json"
+ ],
+ "apk_dong_bang": [
+  {
+   "ten": "cast.apk",
+   "package": "vn.tivikit.cast",
+   "versionCode": 6,
+   "sha256_repo": "7b0a2dd8a02bab3d83ee1e8d2ab3fecc43bd2cfdab2218985a8e4ec5f19b939a"
+  },
+  {
+   "ten": "go.apk",
+   "package": "vn.tivikit.go",
+   "versionCode": 2,
+   "sha256_repo": "584fd1a6655808ccbb6c7dc8de3b904c3fb70b2c3090e7393fde27f2102f004d"
+  },
+  {
+   "ten": "hengio.apk",
+   "package": "vn.tivikit.hengio",
+   "versionCode": 8,
+   "sha256_repo": "477779c4419054e9060e8913b355b7cfba488dfe2710f96563d132e263c42a1d"
+  },
+  {
+   "ten": "iptv.apk",
+   "package": "vn.tivikit.iptv",
+   "versionCode": 2,
+   "sha256_repo": "c3e07792a74363d35d67c995bd6d27566f6f2b2dc74f8b3419c2de516e8d0e69"
+  },
+  {
+   "ten": "kenh.apk",
+   "package": "vn.tivikit.kenh",
+   "versionCode": 7,
+   "sha256_repo": "94e56984445895716e0ebcdade86a814a35dc0c0add5baf29d0789b5dd192c06"
+  },
+  {
+   "ten": "kenh2.apk",
+   "package": "vn.tivikit.kenh2",
+   "versionCode": 7,
+   "sha256_repo": "a51aeff7579715820f7ece3517f2e7def2dfab0ffdba6594b544164eb3c5d6bb"
+  },
+  {
+   "ten": "kenh3.apk",
+   "package": "vn.tivikit.kenh3",
+   "versionCode": 7,
+   "sha256_repo": "5279494bdd8f4c6d4b9db5cfa9f432a296424e8c7c74690fb3f8b6736356a8f2"
+  },
+  {
+   "ten": "kenh4.apk",
+   "package": "vn.tivikit.kenh4",
+   "versionCode": 7,
+   "sha256_repo": "bc25b1e828a14ff736d3695f7719fb8ebeffbf75a3e0eb32fc67ffc349669c85"
+  },
+  {
+   "ten": "kenh5.apk",
+   "package": "vn.tivikit.kenh5",
+   "versionCode": 7,
+   "sha256_repo": "d06eb08b004d18f7568f8c78e5b8f02e497d026307a1515727370c7844bf2171"
+  },
+  {
+   "ten": "kenh6.apk",
+   "package": "vn.tivikit.kenh6",
+   "versionCode": 7,
+   "sha256_repo": "5a29c2ea2b13ec5d957f6916dffee69736a5d2f90a3f7071197b337094014460"
+  },
+  {
+   "ten": "khoa.apk",
+   "package": "vn.tivikit.khoa",
+   "versionCode": 10,
+   "sha256_repo": "ac38033acefbc84956f67f51108c16f853ea765cc5ef90ba46b75d0789893eec"
+  },
+  {
+   "ten": "mapvoice.apk",
+   "package": "vn.tivikit.mapvoice",
+   "versionCode": 6,
+   "sha256_repo": "e595128ffa907a0deab5c6e19c6bfeed264cb7f72c8d88451dc6a16a227f274b"
+  },
+  {
+   "ten": "teleremote.apk",
+   "package": "vn.tivikit.teleremote",
+   "versionCode": 5,
+   "sha256_repo": "83108ca537b994b192f174477f5dbe12b46f779b3e85712dca9603f0baae45c0"
+  },
+  {
+   "ten": "tivikit-launcher.apk",
+   "package": "vn.tivikit.launcher",
+   "versionCode": 9,
+   "sha256_repo": "ac7284056be5de38542565ebd5b780b959c637e109d0f2a4f4950f5b4f53d4e4"
+  },
+  {
+   "ten": "tvhome.apk",
+   "package": "com.gathin.tvhome",
+   "versionCode": 9,
+   "sha256_repo": "a3126baefa7fa8f8d1fb95c5e279ee14bec6dc22562e143420693a274b3fa212"
+  },
+  {
+   "ten": "tvhome-xiaomi.apk",
+   "package": "com.ts.launcher",
+   "versionCode": 9,
+   "sha256_repo": "4a67f1a9732d32c86a55cdfdf789bcef448505cbcb472a074d4aaab01a1496d8"
+  }
+ ],
+ "tren_tv": {
+  "ten": "tren-tv.jar",
+  "package": "vn.tivikit.trentv",
+  "versionCode": 1,
+  "sha256_repo": "cd9ad1581407040ed715f77ad89867ec09b3c2025b6544bd3136606f4f9cf3f1"
+ },
+ "scrcpy": {
+  "ten": "scrcpy-server.jar",
+  "sha256": "764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536"
+ },
+ "signer_cu_repo": "ec4c282ecefa87e7e959d44de052ccb047a8164c383ff39341d910d85af6f653",
+ "neo_home": {
+  "tvhome.apk": "3809ef447e8a281758709cc6b98a900f39391740c008a48ceee3cc81a67266c8",
+  "tvhome-xiaomi.apk": "03e8ea49034dc023fa7ffe103b8f830267549466fea35c49c024a4fcb73552d6",
+  "nguon": "Trích assets/ từ MTVkit-1.27.3.apk của release v1.27.3 đã công bố (digest sha256:a036c839ebe8d7ffe31a13c8e8395ac1837de7c18ecd4f443f2773fcc6f6150b), đo 25/12/2026. Neo hết hiệu lực khi asset Home đổi/ký lại có chủ đích; cập nhật chỉ bằng PR riêng sau G2 kèm căn cứ đo lại."
+ },
+ "upstream_mau": {
+  "repo": "https://github.com/Gathin23/cleanyourtv",
+  "file_ghim": "scripts/upstream-cleanyourtv-commit.txt"
+ }
+}
